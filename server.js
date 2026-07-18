@@ -6,10 +6,26 @@ const { Server } = require('socket.io');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
-
-app.use(express.static(path.join(__dirname, 'public')));
-
+const publicDir = path.join(__dirname, 'public');
 const rooms = new Map();
+
+app.use(express.static(publicDir, { index: false }));
+
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(publicDir, 'index.html'));
+});
+
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/socket.io')) {
+    return next();
+  }
+
+  res.sendFile(path.join(publicDir, 'index.html'));
+});
 
 io.on('connection', (socket) => {
   socket.on('join-room', ({ roomId, name }) => {
@@ -62,7 +78,20 @@ io.on('connection', (socket) => {
   });
 });
 
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`Servidor rodando em http://localhost:${PORT}`);
-});
+function startServer() {
+  const PORT = process.env.PORT || 3000;
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor rodando em http://0.0.0.0:${PORT}`);
+  });
+}
+
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = {
+  app,
+  server,
+  io,
+  startServer
+};
