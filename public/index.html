@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Editor Colaborativo</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>Editor Colaborativo</h1>
+          <p>HTML + CSS + JavaScript em tempo real</p>
+        </div>
+        <div class="toolbar">
+          <span class="pill">Sala: <strong id="roomLabel">#demo</strong></span>
+          <button id="downloadBtn">Baixar página</button>
+          <button id="copyLinkBtn">Copiar link da sala</button>
+        </div>
+      </header>
+
+      <section class="panel-grid">
+        <div class="editor-panel">
+          <div class="panel-title">HTML</div>
+          <textarea id="htmlEditor" spellcheck="false"></textarea>
+        </div>
+        <div class="editor-panel">
+          <div class="panel-title">CSS</div>
+          <textarea id="cssEditor" spellcheck="false"></textarea>
+        </div>
+        <div class="editor-panel">
+          <div class="panel-title">JavaScript</div>
+          <textarea id="jsEditor" spellcheck="false"></textarea>
+        </div>
+      </section>
+
+      <section class="bottom-section">
+        <div class="users-panel">
+          <div class="panel-title">Pessoas na sala</div>
+          <ul id="usersList"></ul>
+          <div id="statusBox">Conectando...</div>
+        </div>
+        <div class="preview-panel">
+          <div class="panel-title">Preview</div>
+          <iframe id="previewFrame" title="Preview do site"></iframe>
+        </div>
+      </section>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>
