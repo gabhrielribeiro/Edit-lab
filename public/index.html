@@ -22,16 +22,90 @@
 
       <section class="panel-grid">
         <div class="editor-panel">
-          <div class="panel-title">HTML</div>
-          <textarea id="htmlEditor" spellcheck="false"></textarea>
+          <div class="panel-title">HTML
+            <div class="panel-controls">
+              <button class="collapse-btn" title="Minimizar">▾</button>
+              <button class="focus-btn" title="Focar">⤢</button>
+              <button class="move-up" title="Mover para cima">▲</button>
+              <button class="move-down" title="Mover para baixo">▼</button>
+              <span class="drag-handle" title="Arrastar">☰</span>
+            </div>
+          </div>
+          <div class="snippet-toolbar">
+            <button type="button" data-snippet="html">HTML</button>
+            <div class="heading-group">
+              <button type="button" id="headingBtn" aria-haspopup="true" aria-expanded="false">Heading ▾</button>
+              <div class="heading-menu" id="headingMenu" aria-hidden="true">
+                <button type="button" data-heading="h1">H1</button>
+                <button type="button" data-heading="h2">H2</button>
+                <button type="button" data-heading="h3">H3</button>
+                <button type="button" data-heading="h4">H4</button>
+                <button type="button" data-heading="h5">H5</button>
+                <button type="button" data-heading="h6">H6</button>
+              </div>
+            </div>
+            <div class="format-group">
+              <button type="button" id="formatBtn" aria-haspopup="true" aria-expanded="false">Format ▾</button>
+              <div class="format-menu" id="formatMenu" aria-hidden="true">
+                <button type="button" data-format="b">B</button>
+                <button type="button" data-format="i">I</button>
+                <button type="button" data-format="em">EM</button>
+                <button type="button" data-format="strong">Strong</button>
+              </div>
+            </div>
+            <div class="break-group">
+              <button type="button" id="breakBtn" aria-haspopup="true" aria-expanded="false">Break ▾</button>
+              <div class="break-menu" id="breakMenu" aria-hidden="true">
+                <button type="button" data-break="br">BR</button>
+                <button type="button" data-break="hr">HR</button>
+              </div>
+            </div>
+            <div class="list-group">
+              <button type="button" id="listBtn" aria-haspopup="true" aria-expanded="false">List ▾</button>
+              <div class="list-menu" id="listMenu" aria-hidden="true">
+                <button type="button" data-list="ul">UL</button>
+                <button type="button" data-list="ol">OL</button>
+                <button type="button" data-list="li">LI</button>
+              </div>
+            </div>
+            <button type="button" data-snippet="a">A</button>
+            <button type="button" data-snippet="p">P</button>
+            <button type="button" data-snippet="img">IMG</button>
+          </div>
+          <div class="code-editor" data-language="html">
+            <pre class="syntax-highlight" aria-hidden="true"><code></code></pre>
+            <textarea id="htmlEditor" aria-label="Editor HTML" spellcheck="false"></textarea>
+          </div>
         </div>
         <div class="editor-panel">
-          <div class="panel-title">CSS</div>
-          <textarea id="cssEditor" spellcheck="false"></textarea>
+          <div class="panel-title">CSS
+            <div class="panel-controls">
+              <button class="collapse-btn" title="Minimizar">▾</button>
+              <button class="focus-btn" title="Focar">⤢</button>
+              <button class="move-up" title="Mover para cima">▲</button>
+              <button class="move-down" title="Mover para baixo">▼</button>
+              <span class="drag-handle" title="Arrastar">☰</span>
+            </div>
+          </div>
+          <div class="code-editor" data-language="css">
+            <pre class="syntax-highlight" aria-hidden="true"><code></code></pre>
+            <textarea id="cssEditor" aria-label="Editor CSS" spellcheck="false"></textarea>
+          </div>
         </div>
         <div class="editor-panel">
-          <div class="panel-title">JavaScript</div>
-          <textarea id="jsEditor" spellcheck="false"></textarea>
+          <div class="panel-title">JavaScript
+            <div class="panel-controls">
+              <button class="collapse-btn" title="Minimizar">▾</button>
+              <button class="focus-btn" title="Focar">⤢</button>
+              <button class="move-up" title="Mover para cima">▲</button>
+              <button class="move-down" title="Mover para baixo">▼</button>
+              <span class="drag-handle" title="Arrastar">☰</span>
+            </div>
+          </div>
+          <div class="code-editor" data-language="javascript">
+            <pre class="syntax-highlight" aria-hidden="true"><code></code></pre>
+            <textarea id="jsEditor" aria-label="Editor JavaScript" spellcheck="false"></textarea>
+          </div>
         </div>
       </section>
 
@@ -42,7 +116,13 @@
           <div id="statusBox">Conectando...</div>
         </div>
         <div class="preview-panel">
-          <div class="panel-title">Preview</div>
+          <div class="panel-title">Preview
+            <div class="panel-controls">
+              <button class="move-up" title="Mover para cima">▲</button>
+              <button class="move-down" title="Mover para baixo">▼</button>
+              <span class="drag-handle" title="Arrastar">☰</span>
+            </div>
+          </div>
           <iframe id="previewFrame" title="Preview do site"></iframe>
         </div>
       </section>

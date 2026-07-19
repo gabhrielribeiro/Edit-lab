@@ -15,6 +15,160 @@ const downloadBtn = document.getElementById('downloadBtn');
 
 let isApplyingRemote = false;
 
+const syntaxEditors = [htmlEditor, cssEditor, jsEditor]
+  .map((editor) => {
+    const container = editor.closest('.code-editor');
+    return {
+      editor,
+      language: container?.dataset.language,
+      code: container?.querySelector('.syntax-highlight code')
+    };
+  })
+  .filter(({ code }) => code);
+
+const javascriptKeywords = new Set([
+  'async', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger',
+  'default', 'delete', 'do', 'else', 'export', 'extends', 'finally', 'for', 'from',
+  'function', 'if', 'import', 'in', 'instanceof', 'let', 'new', 'of', 'return',
+  'static', 'switch', 'throw', 'try', 'typeof', 'var', 'void', 'while', 'with', 'yield'
+]);
+
+const javascriptVariables = new Set([
+  'Array', 'Boolean', 'Date', 'Error', 'JSON', 'Math', 'Number', 'Object', 'Promise',
+  'RegExp', 'String', 'console', 'document', 'event', 'fetch', 'setTimeout', 'window'
+]);
+
+const cssKeywords = new Set([
+  'absolute', 'auto', 'block', 'border-box', 'center', 'column', 'fixed', 'flex', 'grid',
+  'hidden', 'inherit', 'inline', 'none', 'relative', 'repeat', 'rgba', 'solid', 'transparent'
+]);
+
+function escapeHtml(value) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function token(type, value) {
+  return `<span class="token-${type}">${escapeHtml(value)}</span>`;
+}
+
+function highlightHtmlTag(value) {
+  const tagMatch = value.match(/^(<\/?)([A-Za-z][\w:-]*)([\s\S]*?)(\/?>)$/);
+  if (!tagMatch) return token('doctype', value);
+
+  const [, opening, name, attributes, closing] = tagMatch;
+  const attributePattern = /([^\s=/>]+)(\s*=\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s>]+)/g;
+  let result = escapeHtml(opening) + token('tag', name);
+  let position = 0;
+  let match;
+
+  while ((match = attributePattern.exec(attributes))) {
+    result += escapeHtml(attributes.slice(position, match.index));
+    result += token('attribute', match[1]);
+    result += escapeHtml(match[2]);
+    result += token('string', match[3]);
+    position = match.index + match[0].length;
+  }
+
+  return result + escapeHtml(attributes.slice(position)) + escapeHtml(closing);
+}
+
+function highlightHtml(value) {
+  const pattern = /<!--[\s\S]*?-->|<!DOCTYPE[\s\S]*?>|<\/?[A-Za-z][\s\S]*?>/gi;
+  let result = '';
+  let position = 0;
+  let match;
+
+  while ((match = pattern.exec(value))) {
+    result += escapeHtml(value.slice(position, match.index));
+    result += match[0].startsWith('<!--') ? token('comment', match[0]) : highlightHtmlTag(match[0]);
+    position = match.index + match[0].length;
+  }
+
+  return result + escapeHtml(value.slice(position));
+}
+
+function highlightCss(value) {
+  const pattern = /\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[\da-fA-F]{3,8}\b|@[\w-]+|\b\d*\.?\d+(?:%|[a-z]+)?\b|[A-Za-z_-][\w-]*/g;
+  let result = '';
+  let position = 0;
+  let match;
+
+  while ((match = pattern.exec(value))) {
+    const current = match[0];
+    const after = value.slice(pattern.lastIndex);
+    let type = '';
+
+    if (current.startsWith('/*')) type = 'comment';
+    else if (current.startsWith('"') || current.startsWith("'")) type = 'string';
+    else if (current.startsWith('#') || /^\d/.test(current)) type = 'number';
+    else if (current.startsWith('@') || cssKeywords.has(current)) type = 'keyword';
+    else if (/^\s*:/.test(after)) type = 'property';
+
+    result += escapeHtml(value.slice(position, match.index));
+    result += type ? token(type, current) : escapeHtml(current);
+    position = pattern.lastIndex;
+  }
+
+  return result + escapeHtml(value.slice(position));
+}
+
+function highlightJavaScript(value) {
+  const pattern = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+(?:\.\d+)?\b|[A-Za-z_$][\w$]*/g;
+  let result = '';
+  let position = 0;
+  let match;
+
+  while ((match = pattern.exec(value))) {
+    const current = match[0];
+    const after = value.slice(pattern.lastIndex);
+    let type = '';
+
+    if (current.startsWith('//') || current.startsWith('/*')) type = 'comment';
+    else if (current.startsWith('"') || current.startsWith("'") || current.startsWith('`')) type = 'string';
+    else if (/^\d/.test(current)) type = 'number';
+    else if (javascriptKeywords.has(current) || current === 'true' || current === 'false' || current === 'null' || current === 'undefined') type = 'keyword';
+    else if (javascriptVariables.has(current)) type = 'variable';
+    else if (/^\s*\(/.test(after)) type = 'function';
+
+    result += escapeHtml(value.slice(position, match.index));
+    result += type ? token(type, current) : escapeHtml(current);
+    position = pattern.lastIndex;
+  }
+
+  return result + escapeHtml(value.slice(position));
+}
+
+function updateSyntaxHighlight(editor) {
+  const syntaxEditor = syntaxEditors.find((item) => item.editor === editor);
+  if (!syntaxEditor) return;
+
+  const { language, code } = syntaxEditor;
+  const value = editor.value;
+  const highlighted = language === 'html'
+    ? highlightHtml(value)
+    : language === 'css'
+      ? highlightCss(value)
+      : highlightJavaScript(value);
+
+  code.innerHTML = highlighted || ' ';
+}
+
+function updateAllSyntaxHighlights() {
+  syntaxEditors.forEach(({ editor }) => updateSyntaxHighlight(editor));
+}
+
+syntaxEditors.forEach(({ editor, code }) => {
+  editor.addEventListener('scroll', () => {
+    code.parentElement.scrollTop = editor.scrollTop;
+    code.parentElement.scrollLeft = editor.scrollLeft;
+  });
+});
+
 function updatePreview() {
   const html = htmlEditor.value;
   const css = cssEditor.value;
@@ -59,10 +213,44 @@ function applyRemoteState(state) {
   if (state.html !== undefined) htmlEditor.value = state.html;
   if (state.css !== undefined) cssEditor.value = state.css;
   if (state.js !== undefined) jsEditor.value = state.js;
+  updateAllSyntaxHighlights();
   setTimeout(() => {
     isApplyingRemote = false;
     updatePreview();
   }, 0);
+}
+
+function expandHtmlTagSnippet(editor) {
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+  const value = editor.value;
+  const before = value.slice(0, start);
+  const after = value.slice(end);
+  const tagMatch = before.match(/([a-zA-Z0-9:-]+)$/);
+  if (!tagMatch) return false;
+
+  const tag = tagMatch[1];
+  const tagStart = start - tag.length;
+  let snippet = '';
+  let cursorPosition = 0;
+
+  if (tag.toLowerCase() === 'html') {
+    snippet = `<!DOCTYPE html>\n<html lang="pt-BR">\n  <head>\n    <meta charset="UTF-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n    <title></title>\n  </head>\n  <body>\n    {{CURSOR}}\n  </body>\n</html>`;
+    cursorPosition = snippet.indexOf('{{CURSOR}}');
+    if (cursorPosition === -1) return false;
+    snippet = snippet.replace('{{CURSOR}}', '');
+  } else {
+    snippet = `<${tag}>\n  {{CURSOR}}\n</${tag}>`;
+    cursorPosition = snippet.indexOf('{{CURSOR}}');
+    snippet = snippet.replace('{{CURSOR}}', '');
+  }
+
+  editor.value = before.slice(0, tagStart) + snippet + after;
+  const cursorIndex = tagStart + cursorPosition;
+  editor.selectionStart = editor.selectionEnd = cursorIndex;
+  editor.focus();
+
+  return true;
 }
 
 function joinRoom() {
@@ -73,25 +261,99 @@ function joinRoom() {
   socket.emit('join-room', { roomId, name });
 }
 
+function insertHtmlSnippet(editor, type) {
+  const value = editor.value;
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+  const selection = value.slice(start, end);
+  let snippet = '';
+  let cursorStart = start;
+  let cursorEnd = start;
+
+  if (type === 'html') {
+    snippet = `<!DOCTYPE html>\n<html lang="pt-BR">\n  <head>\n    <meta charset="UTF-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n    <title></title>\n  </head>\n  <body>\n    \n  </body>\n</html>`;
+    cursorStart = value.slice(0, start).length + snippet.indexOf('\n    ') + 5;
+    cursorEnd = cursorStart;
+  } else if (type === 'img') {
+    snippet = `<img src="" alt="" width="">`;
+    cursorStart = value.slice(0, start).length + snippet.indexOf('""') + 1;
+    cursorEnd = cursorStart;
+  } else if (type === 'a') {
+    snippet = `<a href="" target="">${selection || ''}</a>`;
+    if (!selection) {
+      cursorStart = value.slice(0, start).length + snippet.indexOf('""') + 1;
+      cursorEnd = cursorStart;
+    } else {
+      cursorStart = value.slice(0, start).length + `<a href="" target="">`.length;
+      cursorEnd = cursorStart + selection.length;
+    }
+  } else if (type === 'br') {
+    snippet = `<br />`;
+    cursorStart = value.slice(0, start).length + snippet.length;
+    cursorEnd = cursorStart;
+  } else if (type === 'hr') {
+    snippet = `<hr />`;
+    cursorStart = value.slice(0, start).length + snippet.length;
+    cursorEnd = cursorStart;
+  } else {
+    snippet = `<${type}>${selection || ''}</${type}>`;
+    if (!selection) {
+      cursorStart = value.slice(0, start).length + `<${type}>`.length;
+      cursorEnd = cursorStart;
+    } else {
+      cursorStart = value.slice(0, start).length + `<${type}>`.length;
+      cursorEnd = cursorStart + selection.length;
+    }
+  }
+
+  editor.value = value.slice(0, start) + snippet + value.slice(end);
+  editor.focus();
+  editor.selectionStart = cursorStart;
+  editor.selectionEnd = cursorEnd;
+}
+
 function buildDownloadHtml() {
   const html = htmlEditor.value;
   const css = cssEditor.value;
   const js = jsEditor.value;
   const safeJs = js.replace(/<\/script>/gi, '<\\/script>');
+  const trimmedHtml = html.trim();
+  const hasFullStructure = /<!doctype html>/i.test(trimmedHtml) || /<html[\s>]/i.test(trimmedHtml);
+  const hasStyleTag = /<style[\s>]/i.test(trimmedHtml);
+  const hasCssLinkTag = /<link[^>]+rel=["']stylesheet["'][^>]*>/i.test(trimmedHtml);
+  const hasScriptTag = /<script[\s>]/i.test(trimmedHtml);
 
-  return `<!DOCTYPE html>
-<html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Página exportada</title>
-    <style>${css}</style>
-  </head>
-  <body>
-    ${html}
-    <script>${safeJs}<\/script>
-  </body>
-</html>`;
+  if (hasFullStructure) {
+    let output = html;
+
+    if (css && !hasStyleTag && !hasCssLinkTag) {
+      if (/<\/head>/i.test(output)) {
+        output = output.replace(/<\/head>/i, `<style>${css}</style>\n</head>`);
+      } else {
+        output += `\n<style>${css}</style>`;
+      }
+    }
+
+    if (js && !hasScriptTag) {
+      if (/<\/body>/i.test(output)) {
+        output = output.replace(/<\/body>/i, `<script>${safeJs}<\/script>\n</body>`);
+      } else {
+        output += `\n<script>${safeJs}<\/script>`;
+      }
+    }
+
+    return output;
+  }
+
+  let output = html;
+  if (css && !hasStyleTag && !hasCssLinkTag) {
+    output += `\n<style>${css}</style>`;
+  }
+  if (js && !hasScriptTag) {
+    output += `\n<script>${safeJs}<\/script>`;
+  }
+
+  return output;
 }
 
 downloadBtn.addEventListener('click', () => {
@@ -114,7 +376,462 @@ copyLinkBtn.addEventListener('click', async () => {
   statusBox.textContent = 'Link da sala copiado!';
 });
 
+const snippetButtons = document.querySelectorAll('.snippet-toolbar button[data-snippet]');
+snippetButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    const snippetType = button.dataset.snippet;
+    if (!snippetType) return;
+    insertHtmlSnippet(htmlEditor, snippetType);
+    updateSyntaxHighlight(htmlEditor);
+    updatePreview();
+    emitCode();
+  });
+});
+
 socket.on('connect', joinRoom);
+
+// Panel collapse & focus behavior (robust init after DOM ready + delegation)
+window.addEventListener('load', () => {
+  const panelGrid = document.querySelector('.panel-grid');
+  const previewPanel = document.querySelector('.preview-panel');
+  const bottomSection = document.querySelector('.bottom-section');
+  const editorPanels = document.querySelectorAll('.editor-panel');
+  const htmlPanel = htmlEditor.closest('.editor-panel');
+  const mobilePreviewQuery = window.matchMedia('(max-width: 760px)');
+
+  let originalPreviewParent = bottomSection;
+  const previewPlaceholder = document.createElement('div');
+  previewPlaceholder.className = 'preview-placeholder';
+  const mobilePreviewPlaceholder = document.createElement('div');
+  mobilePreviewPlaceholder.className = 'preview-placeholder';
+
+  function updateMobilePreviewPosition() {
+    if (!htmlPanel || !previewPanel || !bottomSection) return;
+
+    if (mobilePreviewQuery.matches) {
+      // Focus mode manages its own preview position.
+      if (panelGrid.classList.contains('is-focused')) return;
+
+      if (!mobilePreviewPlaceholder.parentNode) {
+        bottomSection.appendChild(mobilePreviewPlaceholder);
+      }
+
+      if (previewPlaceholder.parentNode) previewPlaceholder.remove();
+      if (previewPanel.parentNode !== panelGrid || previewPanel.previousElementSibling !== htmlPanel) {
+        htmlPanel.insertAdjacentElement('afterend', previewPanel);
+      }
+      return;
+    }
+
+    // Keep the preview next to the focused editor until focus mode is exited.
+    if (panelGrid.classList.contains('is-focused') || !mobilePreviewPlaceholder.parentNode) return;
+
+    mobilePreviewPlaceholder.parentNode.insertBefore(previewPanel, mobilePreviewPlaceholder);
+    mobilePreviewPlaceholder.remove();
+  }
+
+  // Auto-move preview when both CSS and JS panels are minimized
+  function updateAutoPreview() {
+    if (!panelGrid || !previewPanel) return;
+    if (mobilePreviewQuery.matches) {
+      updateMobilePreviewPosition();
+      return;
+    }
+
+    updateMobilePreviewPosition();
+    // do not interfere with explicit focus mode
+    if (panelGrid.classList.contains('is-focused')) return;
+
+    const cssPanel = cssEditor ? cssEditor.closest('.editor-panel') : null;
+    const jsPanel = jsEditor ? jsEditor.closest('.editor-panel') : null;
+    const bothMin = cssPanel && jsPanel && cssPanel.classList.contains('minimized') && jsPanel.classList.contains('minimized');
+
+    if (bothMin) {
+      // move preview below grid if not already moved
+      try {
+        if (!previewPlaceholder.parentNode) {
+          originalPreviewParent = previewPanel.parentNode || bottomSection;
+          originalPreviewParent.appendChild(previewPlaceholder);
+          panelGrid.parentNode.insertBefore(previewPanel, panelGrid.nextSibling);
+        }
+      } catch (err) {
+        console.error('Auto move preview failed', err);
+      }
+    } else {
+      // restore preview if it was auto-moved
+      if (previewPlaceholder.parentNode) {
+        try {
+          originalPreviewParent.appendChild(previewPanel);
+          previewPlaceholder.remove();
+        } catch (err) {
+          console.error('Auto restore preview failed', err);
+        }
+      }
+    }
+  }
+
+  updateMobilePreviewPosition();
+  mobilePreviewQuery.addEventListener('change', updateAutoPreview);
+
+  // Delegated handler for click + touchend with simple dedupe to avoid double-triggers
+  let lastHandled = { time: 0, node: null };
+  function delegatedHandler(e) {
+    const el = (e.target && e.target.closest) ? e.target.closest('.collapse-btn, .focus-btn') : null;
+    if (!el) return;
+
+    const now = Date.now();
+    if (lastHandled.node === el && now - lastHandled.time < 600) {
+      return; // ignore duplicate events (touch + click)
+    }
+    lastHandled = { time: now, node: el };
+
+    if (el.classList.contains('collapse-btn')) {
+      const panel = el.closest('.editor-panel');
+      if (!panel) return;
+      panel.classList.toggle('minimized');
+      // after toggling, update auto preview position
+      updateAutoPreview();
+      return;
+    }
+
+    if (el.classList.contains('focus-btn')) {
+      const panel = el.closest('.editor-panel');
+      if (!panel) return;
+
+      const isFocused = panel.classList.contains('focused');
+      if (isFocused) {
+        panel.classList.remove('focused');
+        panelGrid.classList.remove('is-focused');
+        editorPanels.forEach((p) => p.classList.remove('minimized'));
+        if (previewPlaceholder.parentNode) {
+          originalPreviewParent.appendChild(previewPanel);
+          previewPlaceholder.remove();
+        }
+        // also update auto-preview state
+        updateAutoPreview();
+      } else {
+        editorPanels.forEach((p) => {
+          if (p !== panel) p.classList.add('minimized');
+        });
+        panel.classList.add('focused');
+        panelGrid.classList.add('is-focused');
+
+        try {
+          originalPreviewParent = previewPanel.parentNode || bottomSection;
+          if (!previewPlaceholder.parentNode) originalPreviewParent.appendChild(previewPlaceholder);
+          panelGrid.parentNode.insertBefore(previewPanel, panelGrid.nextSibling);
+        } catch (err) {
+          console.error('Failed to move preview panel', err);
+        }
+        // when manually focusing, no auto behavior
+        updateAutoPreview();
+      }
+    }
+  }
+
+  document.addEventListener('click', delegatedHandler, { passive: true });
+  document.addEventListener('touchend', delegatedHandler, { passive: true });
+
+  // Also attach direct listeners to buttons to improve reliability on some mobile devices
+  document.querySelectorAll('.collapse-btn, .focus-btn').forEach((b) => {
+    b.addEventListener('click', delegatedHandler);
+    b.addEventListener('touchend', delegatedHandler);
+  });
+
+  // Reordering: drag-and-drop for desktop, move up/down for touch
+  const panelsContainer = document.querySelector('.panel-grid');
+  let dragSrc = null;
+  const placeholder = document.createElement('div');
+  placeholder.className = 'placeholder';
+
+  function handleDragStart(e, panel) {
+    dragSrc = panel;
+    panel.classList.add('dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', 'drag'); } catch(e) {}
+    }
+  }
+
+  function handleDragEnd(e, panel) {
+    if (dragSrc) dragSrc.classList.remove('dragging');
+    dragSrc = null;
+    placeholder.remove();
+  }
+
+  function handleDragOver(e) {
+    if (e.preventDefault) e.preventDefault();
+    const target = e.currentTarget;
+    if (!dragSrc || target === dragSrc) return;
+    const rect = target.getBoundingClientRect();
+    const next = (e.clientY - rect.top) > (rect.height / 2);
+    if (next) {
+      target.parentNode.insertBefore(placeholder, target.nextSibling);
+    } else {
+      target.parentNode.insertBefore(placeholder, target);
+    }
+    e.dataTransfer.dropEffect = 'move';
+    return false;
+  }
+
+  function handleDrop(e) {
+    if (e.stopPropagation) e.stopPropagation();
+    if (!dragSrc) return false;
+    if (placeholder.parentNode) {
+      panelsContainer.insertBefore(dragSrc, placeholder);
+      placeholder.remove();
+    }
+    return false;
+  }
+
+  // Attach DnD to editor panels and preview panel
+  document.querySelectorAll('.editor-panel, .preview-panel').forEach((panel) => {
+    const handle = panel.querySelector('.drag-handle');
+    if (handle) {
+      panel.draggable = false;
+      handle.draggable = false;
+      handle.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        panel.draggable = true;
+        handle.draggable = true;
+      });
+      handle.addEventListener('touchstart', () => {
+        panel.draggable = true;
+        handle.draggable = true;
+      });
+      handle.addEventListener('dragstart', (e) => handleDragStart(e, panel));
+      handle.addEventListener('dragend', handleDragEnd);
+      panel.addEventListener('dragenter', (e) => {
+        if (e.preventDefault) e.preventDefault();
+      });
+      panel.addEventListener('dragover', handleDragOver);
+      panel.addEventListener('drop', handleDrop);
+      document.addEventListener('mouseup', () => {
+        panel.draggable = false;
+        handle.draggable = false;
+      });
+    }
+  });
+
+  // Move up / down buttons
+  document.addEventListener('click', (e) => {
+    const up = e.target.closest('.move-up');
+    if (up) {
+      const panel = up.closest('.editor-panel, .preview-panel');
+      if (!panel) return;
+      const prev = panel.previousElementSibling;
+      if (prev && (prev.classList.contains('editor-panel') || prev.classList.contains('preview-panel'))) {
+        panelsContainer.insertBefore(panel, prev);
+      } else if (!panel.parentNode || panel.parentNode !== panelsContainer) {
+        // if preview currently outside panel grid, move it to start
+        panelsContainer.insertBefore(panel, panelsContainer.firstChild);
+      }
+      updateAutoPreview();
+      return;
+    }
+    const down = e.target.closest('.move-down');
+    if (down) {
+      const panel = down.closest('.editor-panel, .preview-panel');
+      if (!panel) return;
+      const next = panel.nextElementSibling;
+      if (next && (next.classList.contains('editor-panel') || next.classList.contains('preview-panel'))) {
+        panelsContainer.insertBefore(next, panel);
+      } else if (!panel.parentNode || panel.parentNode !== panelsContainer) {
+        // move preview into end of panel grid
+        panelsContainer.appendChild(panel);
+      }
+      updateAutoPreview();
+      return;
+    }
+  });
+});
+
+// Heading menu logic (re-added)
+const headingBtn = document.getElementById('headingBtn');
+const headingMenu = document.getElementById('headingMenu');
+const headingGroup = document.querySelector('.heading-group');
+
+function closeHeadingMenu() {
+  if (headingMenu) {
+    headingMenu.classList.remove('open');
+    headingMenu.setAttribute('aria-hidden', 'true');
+    if (headingBtn) headingBtn.setAttribute('aria-expanded', 'false');
+    if (headingGroup) headingGroup.classList.remove('open');
+  }
+}
+
+function openHeadingMenu() {
+  if (headingMenu) {
+    headingMenu.classList.add('open');
+    headingMenu.setAttribute('aria-hidden', 'false');
+    if (headingBtn) headingBtn.setAttribute('aria-expanded', 'true');
+    if (headingGroup) headingGroup.classList.add('open');
+  }
+}
+
+const formatBtn = document.getElementById('formatBtn');
+const formatMenu = document.getElementById('formatMenu');
+const formatGroup = document.querySelector('.format-group');
+const breakBtn = document.getElementById('breakBtn');
+const breakMenu = document.getElementById('breakMenu');
+const breakGroup = document.querySelector('.break-group');
+const listBtn = document.getElementById('listBtn');
+const listMenu = document.getElementById('listMenu');
+const listGroup = document.querySelector('.list-group');
+
+if (headingBtn && headingMenu) {
+  headingBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const isOpen = headingMenu.classList.contains('open');
+    if (isOpen) closeHeadingMenu(); else openHeadingMenu();
+  });
+
+  headingMenu.querySelectorAll('button[data-heading]').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      const h = b.dataset.heading;
+      insertHtmlSnippet(htmlEditor, h);
+      updateSyntaxHighlight(htmlEditor);
+      closeHeadingMenu();
+      updatePreview();
+      emitCode();
+    });
+  });
+}
+
+function closeFormatMenu() {
+  if (formatMenu) {
+    formatMenu.classList.remove('open');
+    formatMenu.setAttribute('aria-hidden', 'true');
+    if (formatBtn) formatBtn.setAttribute('aria-expanded', 'false');
+    if (formatGroup) formatGroup.classList.remove('open');
+  }
+}
+
+function openFormatMenu() {
+  if (formatMenu) {
+    formatMenu.classList.add('open');
+    formatMenu.setAttribute('aria-hidden', 'false');
+    if (formatBtn) formatBtn.setAttribute('aria-expanded', 'true');
+    if (formatGroup) formatGroup.classList.add('open');
+  }
+}
+
+if (formatBtn && formatMenu) {
+  formatBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const isOpen = formatMenu.classList.contains('open');
+    if (isOpen) closeFormatMenu(); else openFormatMenu();
+  });
+
+  formatMenu.querySelectorAll('button[data-format]').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      const tag = b.dataset.format;
+      insertHtmlSnippet(htmlEditor, tag);
+      updateSyntaxHighlight(htmlEditor);
+      closeFormatMenu();
+      updatePreview();
+      emitCode();
+    });
+  });
+}
+
+function closeBreakMenu() {
+  if (breakMenu) {
+    breakMenu.classList.remove('open');
+    breakMenu.setAttribute('aria-hidden', 'true');
+    if (breakBtn) breakBtn.setAttribute('aria-expanded', 'false');
+    if (breakGroup) breakGroup.classList.remove('open');
+  }
+}
+
+function openBreakMenu() {
+  if (breakMenu) {
+    breakMenu.classList.add('open');
+    breakMenu.setAttribute('aria-hidden', 'false');
+    if (breakBtn) breakBtn.setAttribute('aria-expanded', 'true');
+    if (breakGroup) breakGroup.classList.add('open');
+  }
+}
+
+if (breakBtn && breakMenu) {
+  breakBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const isOpen = breakMenu.classList.contains('open');
+    if (isOpen) closeBreakMenu(); else openBreakMenu();
+  });
+
+  breakMenu.querySelectorAll('button[data-break]').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      const tag = b.dataset.break;
+      insertHtmlSnippet(htmlEditor, tag);
+      updateSyntaxHighlight(htmlEditor);
+      closeBreakMenu();
+      updatePreview();
+      emitCode();
+    });
+  });
+}
+
+function closeListMenu() {
+  if (listMenu) {
+    listMenu.classList.remove('open');
+    listMenu.setAttribute('aria-hidden', 'true');
+    if (listBtn) listBtn.setAttribute('aria-expanded', 'false');
+    if (listGroup) listGroup.classList.remove('open');
+  }
+}
+
+function openListMenu() {
+  if (listMenu) {
+    listMenu.classList.add('open');
+    listMenu.setAttribute('aria-hidden', 'false');
+    if (listBtn) listBtn.setAttribute('aria-expanded', 'true');
+    if (listGroup) listGroup.classList.add('open');
+  }
+}
+
+if (listBtn && listMenu) {
+  listBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const isOpen = listMenu.classList.contains('open');
+    if (isOpen) closeListMenu(); else openListMenu();
+  });
+
+  listMenu.querySelectorAll('button[data-list]').forEach((button) => {
+    button.addEventListener('click', () => {
+      insertHtmlSnippet(htmlEditor, button.dataset.list);
+      updateSyntaxHighlight(htmlEditor);
+      closeListMenu();
+      updatePreview();
+      emitCode();
+    });
+  });
+}
+
+// Close menus when clicking outside and with Escape
+ document.addEventListener('click', (e) => {
+   if (headingMenu && !headingMenu.contains(e.target) && e.target !== headingBtn) {
+     closeHeadingMenu();
+   }
+   if (formatMenu && !formatMenu.contains(e.target) && e.target !== formatBtn) {
+     closeFormatMenu();
+   }
+   if (breakMenu && !breakMenu.contains(e.target) && e.target !== breakBtn) {
+     closeBreakMenu();
+   }
+   if (listMenu && !listMenu.contains(e.target) && e.target !== listBtn) {
+     closeListMenu();
+   }
+ });
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeHeadingMenu();
+    closeFormatMenu();
+    closeBreakMenu();
+    closeListMenu();
+  }
+});
 
 socket.on('room-state', ({ state, users }) => {
   applyRemoteState(state);
@@ -137,9 +854,35 @@ socket.on('user-left', ({ name: leftName }) => {
 
 [htmlEditor, cssEditor, jsEditor].forEach((editor) => {
   editor.addEventListener('input', () => {
+    updateSyntaxHighlight(editor);
     updatePreview();
+    emitCode();
+  });
+
+  editor.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    event.preventDefault();
+
+    let handled = false;
+    if (editor === htmlEditor) {
+      handled = expandHtmlTagSnippet(editor);
+    }
+
+    if (!handled) {
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      const value = editor.value;
+      editor.value = value.slice(0, start) + '  ' + value.slice(end);
+      editor.selectionStart = editor.selectionEnd = start + 2;
+    }
+
+    updatePreview();
+    updateSyntaxHighlight(editor);
     emitCode();
   });
 });
 
-window.addEventListener('load', updatePreview);
+window.addEventListener('load', () => {
+  updateAllSyntaxHighlights();
+  updatePreview();
+});
