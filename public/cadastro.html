@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Criar conta — Edito Cab</title>
+    <link rel="stylesheet" href="/auth.css" />
+  </head>
+  <body class="auth-page">
+    <main class="auth-card">
+      <a class="auth-brand" href="/login"><span class="brand-mark">&lt;/&gt;</span>EDITO CAB</a>
+      <h1>Crie sua conta</h1>
+      <p>Salve seus projetos e acesse seu espaço de criação.</p>
+      <form class="auth-form" id="authForm" data-mode="register">
+        <label>Seu nome<input name="name" type="text" autocomplete="name" minlength="3" maxlength="40" required /></label>
+        <label>E-mail<input name="email" type="email" autocomplete="email" required /></label>
+        <label>Senha<input name="password" type="password" autocomplete="new-password" minlength="6" required /></label>
+        <p class="form-message" id="formMessage" aria-live="polite"></p>
+        <button class="primary-button" type="submit">Criar minha conta</button>
+      </form>
+      <p class="auth-switch">Já possui uma conta? <a href="/login">Entrar</a></p>
+    </main>
+    <script src="/auth.js"></script>
+  </body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Meus projetos — Edito Cab</title>
+    <link rel="stylesheet" href="/dashboard.css" />
+  </head>
+  <body>
+    <div class="workspace">
+      <aside class="sidebar">
+        <a class="dashboard-brand" href="/dashboard"><span class="brand-icon">&lt;/&gt;</span>EDITO<span>CAB</span></a>
+        <p class="sidebar-label">CRIAR</p>
+        <button class="create-button" id="openCreateModal" type="button"><span>＋</span> Novo projeto</button>
+        <nav class="sidebar-nav" aria-label="Navegação principal">
+          <a class="active" href="/dashboard"><span>▦</span> Meus projetos</a>
+          <a href="#recentes"><span>◷</span> Recentes</a>
+          <a href="#favoritos"><span>★</span> Favoritos</a>
+          <a href="#compartilhados"><span>♧</span> Compartilhados</a>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="profile-card"><span class="avatar" id="userInitial">U</span><span><strong id="userName">Usuário</strong><small id="userEmail"></small></span></div>
+          <button class="logout-button" id="logoutButton" type="button">Sair da conta</button>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="workspace-header">
+          <button class="mobile-menu" id="mobileMenu" aria-label="Abrir menu" type="button">☰</button>
+          <nav class="header-tabs" aria-label="Seções">
+            <a class="active" href="/dashboard">Seu trabalho</a>
+            <a href="#compartilhados">Compartilhados</a>
+            <a href="#recentes">Recentes</a>
+          </nav>
+          <label class="global-search"><span>⌕</span><input id="projectSearch" type="search" placeholder="Buscar projetos..." /></label>
+          <span class="header-avatar" id="headerInitial">U</span>
+        </header>
+
+        <section class="projects-area">
+          <div class="projects-title-row">
+            <div><p class="eyebrow">SEU ESPAÇO</p><h1>Meus projetos</h1></div>
+            <button class="new-project-button" id="newProjectButton" type="button">＋ Novo projeto</button>
+          </div>
+          <div class="projects-tools">
+            <label class="project-filter"><span>⌕</span><input id="projectFilter" type="search" placeholder="Pesquisar na sua biblioteca" /></label>
+            <select id="sortProjects" aria-label="Ordenar projetos">
+              <option value="updated">Atualizados recentemente</option>
+              <option value="created">Criados recentemente</option>
+              <option value="title">Nome do projeto</option>
+            </select>
+          </div>
+          <p class="project-count" id="projectCount"></p>
+          <div class="projects-grid" id="projectsGrid" aria-live="polite"></div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="create-modal" id="createModal">
+      <form id="createProjectForm" method="dialog">
+        <button class="close-modal" id="closeCreateModal" type="button" aria-label="Fechar">×</button>
+        <p class="eyebrow">NOVO PROJETO</p>
+        <h2>Começar a criar</h2>
+        <p>Escolha um nome. Você poderá mudar depois.</p>
+        <label>Nome do projeto<input id="projectTitle" name="title" maxlength="80" placeholder="Ex.: Meu portfólio" required /></label>
+        <p class="modal-message" id="modalMessage" aria-live="polite"></p>
+        <button class="new-project-button submit-project" type="submit">Criar e abrir editor</button>
+      </form>
+    </dialog>
+    <script src="/dashboard.js"></script>
+  </body>
+</html>

@@ -1,5 +1,7 @@
 const params = new URLSearchParams(window.location.search);
-const roomId = params.get('room') || Math.random().toString(36).slice(2, 8);
+const projectMatch = window.location.pathname.match(/^\/p\/([^/]+)$/);
+const projectId = projectMatch ? projectMatch[1] : params.get('project');
+const roomId = projectId ? `project-${projectId}` : (params.get('room') || Math.random().toString(36).slice(2, 8));
 const name = params.get('name') || `Visitante-${Math.floor(Math.random() * 900 + 100)}`;
 
 const socket = io();
@@ -8,12 +10,16 @@ const cssEditor = document.getElementById('cssEditor');
 const jsEditor = document.getElementById('jsEditor');
 const previewFrame = document.getElementById('previewFrame');
 const usersList = document.getElementById('usersList');
-const roomLabel = document.getElementById('roomLabel');
 const statusBox = document.getElementById('statusBox');
 const copyLinkBtn = document.getElementById('copyLinkBtn');
 const downloadBtn = document.getElementById('downloadBtn');
+const projectTitleInput = document.getElementById('projectTitleInput');
+const projectDescription = document.getElementById('projectDescription');
+const saveStatus = document.getElementById('saveStatus');
 
 let isApplyingRemote = false;
+let projectLoaded = !projectId;
+let projectSaveTimer;
 
 const syntaxEditors = [htmlEditor, cssEditor, jsEditor]
   .map((editor) => {
@@ -172,7 +178,7 @@ syntaxEditors.forEach(({ editor, code }) => {
 function updatePreview() {
   const html = htmlEditor.value;
   const css = cssEditor.value;
-  const js = jsEditor.value;
+  const js = jsEditor.value.replace(/<\/script>/gi, '<\\/script>');
 
   const source = `
     <!DOCTYPE html>
@@ -182,12 +188,50 @@ function updatePreview() {
       </head>
       <body>
         ${html}
-        <script>${js}<' + '/script'>
+        <script>${js}</script>
       </body>
     </html>
   `;
 
   previewFrame.srcdoc = source;
+}
+
+function setSaveStatus(message, state = '') {
+  if (!saveStatus) return;
+  saveStatus.textContent = message;
+  saveStatus.className = `save-state ${state}`.trim();
+}
+
+async function saveProject() {
+  if (!projectId || !projectLoaded) return;
+
+  setSaveStatus('Salvando...', 'saving');
+  try {
+    const response = await fetch(`/api/projects/${projectId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: projectTitleInput.value.trim() || 'Untitled',
+        html: htmlEditor.value,
+        css: cssEditor.value,
+        js: jsEditor.value
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Não foi possível salvar.');
+    projectTitleInput.value = data.project.title;
+    projectDescription.textContent = `Projeto salvo • ${data.project.title}`;
+    setSaveStatus('Salvo');
+  } catch (error) {
+    setSaveStatus('Erro ao salvar', 'error');
+  }
+}
+
+function scheduleProjectSave() {
+  if (!projectId || !projectLoaded || isApplyingRemote) return;
+  clearTimeout(projectSaveTimer);
+  setSaveStatus('Alterações pendentes', 'saving');
+  projectSaveTimer = setTimeout(saveProject, 600);
 }
 
 function emitCode() {
@@ -197,6 +241,7 @@ function emitCode() {
     css: cssEditor.value,
     js: jsEditor.value
   });
+  scheduleProjectSave();
 }
 
 function renderUsers(users) {
@@ -230,19 +275,28 @@ function expandHtmlTagSnippet(editor) {
   if (!tagMatch) return false;
 
   const tag = tagMatch[1];
+  const tagName = tag.toLowerCase();
   const tagStart = start - tag.length;
   let snippet = '';
   let cursorPosition = 0;
 
-  if (tag.toLowerCase() === 'html') {
+  if (tagName === 'html') {
     snippet = `<!DOCTYPE html>\n<html lang="pt-BR">\n  <head>\n    <meta charset="UTF-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n    <title></title>\n  </head>\n  <body>\n    {{CURSOR}}\n  </body>\n</html>`;
     cursorPosition = snippet.indexOf('{{CURSOR}}');
     if (cursorPosition === -1) return false;
     snippet = snippet.replace('{{CURSOR}}', '');
+  } else if (tagName === 'img') {
+    snippet = '<img src="" alt="">';
+    cursorPosition = snippet.indexOf('""') + 1;
+  } else if (tagName === 'a') {
+    snippet = '<a href=""></a>';
+    cursorPosition = snippet.indexOf('""') + 1;
+  } else if (tagName === 'br' || tagName === 'hr') {
+    snippet = `<${tagName} />`;
+    cursorPosition = snippet.length;
   } else {
-    snippet = `<${tag}>\n  {{CURSOR}}\n</${tag}>`;
-    cursorPosition = snippet.indexOf('{{CURSOR}}');
-    snippet = snippet.replace('{{CURSOR}}', '');
+    snippet = `<${tag}></${tag}>`;
+    cursorPosition = `<${tag}>`.length;
   }
 
   editor.value = before.slice(0, tagStart) + snippet + after;
@@ -254,11 +308,15 @@ function expandHtmlTagSnippet(editor) {
 }
 
 function joinRoom() {
-  const url = `${window.location.origin}${window.location.pathname}?room=${roomId}&name=${encodeURIComponent(name)}`;
-  window.history.replaceState({}, '', url);
-  roomLabel.textContent = roomId;
-  statusBox.textContent = `Conectado como ${name} na sala ${roomId}`;
+  if (!projectId) {
+    const url = `${window.location.origin}${window.location.pathname}?room=${roomId}&name=${encodeURIComponent(name)}`;
+    window.history.replaceState({}, '', url);
+  }
+  statusBox.textContent = projectId ? 'Projeto conectado e salvo na sua conta' : `Conectado como ${name} na sala ${roomId}`;
   socket.emit('join-room', { roomId, name });
+  if (projectId) {
+    socket.emit('code-update', { roomId, html: htmlEditor.value, css: cssEditor.value, js: jsEditor.value });
+  }
 }
 
 function insertHtmlSnippet(editor, type) {
@@ -371,9 +429,11 @@ downloadBtn.addEventListener('click', () => {
 });
 
 copyLinkBtn.addEventListener('click', async () => {
-  const link = `${window.location.origin}${window.location.pathname}?room=${roomId}&name=${encodeURIComponent(name)}`;
+  const link = projectId
+    ? `${window.location.origin}${window.location.pathname}`
+    : `${window.location.origin}${window.location.pathname}?room=${roomId}&name=${encodeURIComponent(name)}`;
   await navigator.clipboard.writeText(link);
-  statusBox.textContent = 'Link da sala copiado!';
+  statusBox.textContent = projectId ? 'Link do projeto copiado!' : 'Link da sala copiado!';
 });
 
 const snippetButtons = document.querySelectorAll('.snippet-toolbar button[data-snippet]');
@@ -388,7 +448,9 @@ snippetButtons.forEach((button) => {
   });
 });
 
-socket.on('connect', joinRoom);
+socket.on('connect', () => {
+  if (projectLoaded) joinRoom();
+});
 
 // Panel collapse & focus behavior (robust init after DOM ready + delegation)
 window.addEventListener('load', () => {
@@ -834,7 +896,8 @@ document.addEventListener('keydown', (e) => {
 });
 
 socket.on('room-state', ({ state, users }) => {
-  applyRemoteState(state);
+  const isEmptyState = !state.html && !state.css && !state.js;
+  if (!(projectId && isEmptyState)) applyRemoteState(state);
   renderUsers(users);
 });
 
@@ -882,7 +945,41 @@ socket.on('user-left', ({ name: leftName }) => {
   });
 });
 
+projectTitleInput.addEventListener('input', () => {
+  projectDescription.textContent = projectTitleInput.value.trim() || 'Projeto sem título';
+  scheduleProjectSave();
+});
+
+async function loadProject() {
+  if (!projectId) return;
+
+  setSaveStatus('Carregando...', 'saving');
+  try {
+    const response = await fetch(`/api/projects/${projectId}`);
+    const data = await response.json();
+    if (!response.ok) {
+      window.location.assign(response.status === 401 ? '/login' : '/dashboard');
+      return;
+    }
+
+    htmlEditor.value = data.project.html;
+    cssEditor.value = data.project.css;
+    jsEditor.value = data.project.js;
+    projectTitleInput.value = data.project.title;
+    projectDescription.textContent = `Projeto • ${data.project.title}`;
+    document.title = `${data.project.title} — Edito Cab`;
+    updateAllSyntaxHighlights();
+    updatePreview();
+    projectLoaded = true;
+    setSaveStatus('Salvo');
+    if (socket.connected) joinRoom();
+  } catch {
+    setSaveStatus('Erro ao carregar', 'error');
+  }
+}
+
 window.addEventListener('load', () => {
   updateAllSyntaxHighlights();
   updatePreview();
+  loadProject();
 });

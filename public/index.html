@@ -8,13 +8,15 @@
   </head>
   <body>
     <div class="app-shell">
-      <header class="topbar">
+      <header class="topbar editor-topbar">
         <div>
-          <h1>Editor Colaborativo</h1>
-          <p>HTML + CSS + JavaScript em tempo real</p>
+          <a class="editor-brand" href="/dashboard">&lt;/&gt; EDITO CAB</a>
+          <p id="projectDescription">HTML + CSS + JavaScript em tempo real</p>
         </div>
         <div class="toolbar">
-          <span class="pill">Sala: <strong id="roomLabel">#demo</strong></span>
+          <a class="back-to-dashboard" href="/dashboard">← Meus projetos</a>
+          <label class="project-title-field">Projeto<input id="projectTitleInput" maxlength="80" aria-label="Nome do projeto" /></label>
+          <span class="save-state" id="saveStatus">Salvo</span>
           <button id="downloadBtn">Baixar página</button>
           <button id="copyLinkBtn">Copiar link da sala</button>
         </div>
