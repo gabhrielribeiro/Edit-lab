@@ -13,13 +13,16 @@ const usersList = document.getElementById('usersList');
 const statusBox = document.getElementById('statusBox');
 const copyLinkBtn = document.getElementById('copyLinkBtn');
 const downloadBtn = document.getElementById('downloadBtn');
+const saveProjectBtn = document.getElementById('saveProjectBtn');
 const projectTitleInput = document.getElementById('projectTitleInput');
 const projectDescription = document.getElementById('projectDescription');
 const saveStatus = document.getElementById('saveStatus');
 
 let isApplyingRemote = false;
 let projectLoaded = !projectId;
-let projectSaveTimer;
+let projectSaveInProgress = false;
+let projectHasUnsavedChanges = false;
+let projectEditRevision = 0;
 
 const syntaxEditors = [htmlEditor, cssEditor, jsEditor]
   .map((editor) => {
@@ -202,36 +205,60 @@ function setSaveStatus(message, state = '') {
   saveStatus.className = `save-state ${state}`.trim();
 }
 
-async function saveProject() {
-  if (!projectId || !projectLoaded) return;
+function updateSaveButton() {
+  if (!saveProjectBtn) return;
+  saveProjectBtn.disabled = !projectId || !projectLoaded || projectSaveInProgress;
+}
 
+function markProjectUnsaved() {
+  if (!projectId || !projectLoaded || isApplyingRemote) return;
+  projectHasUnsavedChanges = true;
+  projectEditRevision += 1;
+  setSaveStatus('Alterações não salvas', 'pending');
+}
+
+async function saveProject() {
+  if (!projectId || !projectLoaded || projectSaveInProgress) return;
+  if (!projectHasUnsavedChanges) {
+    setSaveStatus('Salvo');
+    return;
+  }
+
+  const saveRevision = projectEditRevision;
+  const projectData = {
+    title: projectTitleInput.value.trim() || 'Untitled',
+    html: htmlEditor.value,
+    css: cssEditor.value,
+    js: jsEditor.value
+  };
+
+  projectSaveInProgress = true;
+  updateSaveButton();
   setSaveStatus('Salvando...', 'saving');
   try {
     const response = await fetch(`/api/projects/${projectId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: projectTitleInput.value.trim() || 'Untitled',
-        html: htmlEditor.value,
-        css: cssEditor.value,
-        js: jsEditor.value
-      })
+      body: JSON.stringify(projectData)
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Não foi possível salvar.');
-    projectTitleInput.value = data.project.title;
-    projectDescription.textContent = `Projeto salvo • ${data.project.title}`;
-    setSaveStatus('Salvo');
+
+    if (projectEditRevision === saveRevision) {
+      projectHasUnsavedChanges = false;
+      projectTitleInput.value = data.project.title;
+      projectDescription.textContent = `Projeto salvo • ${data.project.title}`;
+      document.title = `${data.project.title} — Edito Cab`;
+      setSaveStatus('Salvo');
+    } else {
+      setSaveStatus('Alterações não salvas', 'pending');
+    }
   } catch (error) {
     setSaveStatus('Erro ao salvar', 'error');
+  } finally {
+    projectSaveInProgress = false;
+    updateSaveButton();
   }
-}
-
-function scheduleProjectSave() {
-  if (!projectId || !projectLoaded || isApplyingRemote) return;
-  clearTimeout(projectSaveTimer);
-  setSaveStatus('Alterações pendentes', 'saving');
-  projectSaveTimer = setTimeout(saveProject, 600);
 }
 
 function emitCode() {
@@ -241,7 +268,7 @@ function emitCode() {
     css: cssEditor.value,
     js: jsEditor.value
   });
-  scheduleProjectSave();
+  markProjectUnsaved();
 }
 
 function renderUsers(users) {
@@ -263,6 +290,14 @@ function applyRemoteState(state) {
     isApplyingRemote = false;
     updatePreview();
   }, 0);
+}
+
+function focusEditorWithoutScrolling(editor) {
+  try {
+    editor.focus({ preventScroll: true });
+  } catch {
+    editor.focus();
+  }
 }
 
 function expandHtmlTagSnippet(editor) {
@@ -302,9 +337,61 @@ function expandHtmlTagSnippet(editor) {
   editor.value = before.slice(0, tagStart) + snippet + after;
   const cursorIndex = tagStart + cursorPosition;
   editor.selectionStart = editor.selectionEnd = cursorIndex;
-  editor.focus();
+  focusEditorWithoutScrolling(editor);
 
   return true;
+}
+
+const htmlVoidElements = new Set([
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
+  'param', 'source', 'track', 'wbr'
+]);
+
+function insertIndentedNewline(editor) {
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+  const value = editor.value;
+  const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+  const lineEnd = value.indexOf('\n', end);
+  const currentLineBeforeCursor = value.slice(lineStart, start);
+  const currentLineAfterCursor = value.slice(end, lineEnd === -1 ? value.length : lineEnd);
+  const indentation = (currentLineBeforeCursor.match(/^[\t ]*/) || [''])[0];
+  const indentationUnit = indentation.includes('\t') ? '\t' : '  ';
+  let nextIndentation = indentation;
+
+  if (editor === cssEditor && start === end && currentLineBeforeCursor.trim().endsWith('{')) {
+    const innerIndentation = indentation + indentationUnit;
+
+    if (currentLineAfterCursor.trim() === '}') {
+      editor.value = `${value.slice(0, start)}\n${innerIndentation}\n${indentation}${value.slice(end)}`;
+      const cursorPosition = start + 1 + innerIndentation.length;
+      editor.selectionStart = editor.selectionEnd = cursorPosition;
+      return;
+    }
+
+    nextIndentation = innerIndentation;
+  }
+
+  if (editor === htmlEditor && start === end) {
+    const openingTag = currentLineBeforeCursor.trim().match(/<([A-Za-z][\w:-]*)(?:\s[^>]*)?>$/);
+    const closingTag = currentLineAfterCursor.trim().match(/^<\/([A-Za-z][\w:-]*)\s*>$/);
+
+    if (openingTag && closingTag && openingTag[1].toLowerCase() === closingTag[1].toLowerCase()) {
+      const innerIndentation = indentation + indentationUnit;
+      editor.value = `${value.slice(0, start)}\n${innerIndentation}\n${indentation}${value.slice(end)}`;
+      const cursorPosition = start + 1 + innerIndentation.length;
+      editor.selectionStart = editor.selectionEnd = cursorPosition;
+      return;
+    }
+
+    if (openingTag && !htmlVoidElements.has(openingTag[1].toLowerCase())) {
+      nextIndentation += indentationUnit;
+    }
+  }
+
+  editor.value = `${value.slice(0, start)}\n${nextIndentation}${value.slice(end)}`;
+  const cursorPosition = start + 1 + nextIndentation.length;
+  editor.selectionStart = editor.selectionEnd = cursorPosition;
 }
 
 function joinRoom() {
@@ -365,7 +452,7 @@ function insertHtmlSnippet(editor, type) {
   }
 
   editor.value = value.slice(0, start) + snippet + value.slice(end);
-  editor.focus();
+  focusEditorWithoutScrolling(editor);
   editor.selectionStart = cursorStart;
   editor.selectionEnd = cursorEnd;
 }
@@ -428,12 +515,28 @@ downloadBtn.addEventListener('click', () => {
   statusBox.textContent = 'Página baixada com sucesso!';
 });
 
+saveProjectBtn?.addEventListener('click', saveProject);
+updateSaveButton();
+
 copyLinkBtn.addEventListener('click', async () => {
   const link = projectId
     ? `${window.location.origin}${window.location.pathname}`
     : `${window.location.origin}${window.location.pathname}?room=${roomId}&name=${encodeURIComponent(name)}`;
   await navigator.clipboard.writeText(link);
   statusBox.textContent = projectId ? 'Link do projeto copiado!' : 'Link da sala copiado!';
+});
+
+const snippetMenuBtn = document.getElementById('snippetMenuBtn');
+const htmlSnippetToolbar = document.getElementById('htmlSnippetToolbar');
+
+function setSnippetToolbarOpen(isOpen) {
+  if (!snippetMenuBtn || !htmlSnippetToolbar) return;
+  htmlSnippetToolbar.classList.toggle('is-open', isOpen);
+  snippetMenuBtn.setAttribute('aria-expanded', String(isOpen));
+}
+
+snippetMenuBtn?.addEventListener('click', () => {
+  setSnippetToolbarOpen(true);
 });
 
 const snippetButtons = document.querySelectorAll('.snippet-toolbar button[data-snippet]');
@@ -538,7 +641,7 @@ window.addEventListener('load', () => {
   // Delegated handler for click + touchend with simple dedupe to avoid double-triggers
   let lastHandled = { time: 0, node: null };
   function delegatedHandler(e) {
-    const el = (e.target && e.target.closest) ? e.target.closest('.collapse-btn, .focus-btn') : null;
+    const el = (e.target && e.target.closest) ? e.target.closest('.collapse-btn') : null;
     if (!el) return;
 
     const now = Date.now();
@@ -556,46 +659,13 @@ window.addEventListener('load', () => {
       return;
     }
 
-    if (el.classList.contains('focus-btn')) {
-      const panel = el.closest('.editor-panel');
-      if (!panel) return;
-
-      const isFocused = panel.classList.contains('focused');
-      if (isFocused) {
-        panel.classList.remove('focused');
-        panelGrid.classList.remove('is-focused');
-        editorPanels.forEach((p) => p.classList.remove('minimized'));
-        if (previewPlaceholder.parentNode) {
-          originalPreviewParent.appendChild(previewPanel);
-          previewPlaceholder.remove();
-        }
-        // also update auto-preview state
-        updateAutoPreview();
-      } else {
-        editorPanels.forEach((p) => {
-          if (p !== panel) p.classList.add('minimized');
-        });
-        panel.classList.add('focused');
-        panelGrid.classList.add('is-focused');
-
-        try {
-          originalPreviewParent = previewPanel.parentNode || bottomSection;
-          if (!previewPlaceholder.parentNode) originalPreviewParent.appendChild(previewPlaceholder);
-          panelGrid.parentNode.insertBefore(previewPanel, panelGrid.nextSibling);
-        } catch (err) {
-          console.error('Failed to move preview panel', err);
-        }
-        // when manually focusing, no auto behavior
-        updateAutoPreview();
-      }
-    }
   }
 
   document.addEventListener('click', delegatedHandler, { passive: true });
   document.addEventListener('touchend', delegatedHandler, { passive: true });
 
   // Also attach direct listeners to buttons to improve reliability on some mobile devices
-  document.querySelectorAll('.collapse-btn, .focus-btn').forEach((b) => {
+  document.querySelectorAll('.collapse-btn').forEach((b) => {
     b.addEventListener('click', delegatedHandler);
     b.addEventListener('touchend', delegatedHandler);
   });
@@ -887,6 +957,12 @@ if (listBtn && listMenu) {
  });
 
 document.addEventListener('keydown', (e) => {
+  if (projectId && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    saveProject();
+    return;
+  }
+
   if (e.key === 'Escape') {
     closeHeadingMenu();
     closeFormatMenu();
@@ -923,6 +999,35 @@ socket.on('user-left', ({ name: leftName }) => {
   });
 
   editor.addEventListener('keydown', (event) => {
+    if (editor === cssEditor && event.key === '{' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      const value = editor.value;
+      editor.value = `${value.slice(0, start)}{}${value.slice(end)}`;
+      editor.selectionStart = editor.selectionEnd = start + 1;
+      updatePreview();
+      updateSyntaxHighlight(editor);
+      emitCode();
+      return;
+    }
+
+    if (editor === cssEditor && event.key === '}' && editor.selectionStart === editor.selectionEnd && editor.value[editor.selectionStart] === '}') {
+      event.preventDefault();
+      const nextCursorPosition = editor.selectionStart + 1;
+      editor.selectionStart = editor.selectionEnd = nextCursorPosition;
+      return;
+    }
+
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      insertIndentedNewline(editor);
+      updatePreview();
+      updateSyntaxHighlight(editor);
+      emitCode();
+      return;
+    }
+
     if (event.key !== 'Tab') return;
     event.preventDefault();
 
@@ -947,7 +1052,7 @@ socket.on('user-left', ({ name: leftName }) => {
 
 projectTitleInput.addEventListener('input', () => {
   projectDescription.textContent = projectTitleInput.value.trim() || 'Projeto sem título';
-  scheduleProjectSave();
+  markProjectUnsaved();
 });
 
 async function loadProject() {
@@ -972,6 +1077,7 @@ async function loadProject() {
     updatePreview();
     projectLoaded = true;
     setSaveStatus('Salvo');
+    updateSaveButton();
     if (socket.connected) joinRoom();
   } catch {
     setSaveStatus('Erro ao carregar', 'error');

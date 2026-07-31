@@ -92,6 +92,7 @@ body {
 .project-title-field input:focus { border-color: #60a5fa; }
 
 .save-state { color: #86efac; font-size: .85rem; white-space: nowrap; }
+.save-state.pending { color: #fcd34d; }
 .save-state.saving { color: #fcd34d; }
 .save-state.error { color: #fca5a5; }
 
@@ -200,6 +201,10 @@ button {
   padding: 10px 12px;
   background: #111827;
   border-bottom: 1px solid #334155;
+}
+
+.snippet-toolbar.is-open {
+  display: flex;
 }
 
 .snippet-toolbar button {
@@ -416,6 +421,10 @@ button {
 
   .snippet-toolbar {
     display: flex;
+  }
+
+  .snippet-menu-btn {
+    display: none;
   }
 
   .bottom-section {

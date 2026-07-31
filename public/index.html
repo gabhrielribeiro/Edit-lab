@@ -16,6 +16,7 @@
         <div class="toolbar">
           <a class="back-to-dashboard" href="/dashboard">← Meus projetos</a>
           <label class="project-title-field">Projeto<input id="projectTitleInput" maxlength="80" aria-label="Nome do projeto" /></label>
+          <button type="button" id="saveProjectBtn">Salvar</button>
           <span class="save-state" id="saveStatus">Salvo</span>
           <button id="downloadBtn">Baixar página</button>
           <button id="copyLinkBtn">Copiar link da sala</button>
@@ -27,13 +28,10 @@
           <div class="panel-title">HTML
             <div class="panel-controls">
               <button class="collapse-btn" title="Minimizar">▾</button>
-              <button class="focus-btn" title="Focar">⤢</button>
-              <button class="move-up" title="Mover para cima">▲</button>
-              <button class="move-down" title="Mover para baixo">▼</button>
-              <span class="drag-handle" title="Arrastar">☰</span>
+              <button type="button" class="snippet-menu-btn" id="snippetMenuBtn" aria-controls="htmlSnippetToolbar" aria-expanded="false">Tags</button>
             </div>
           </div>
-          <div class="snippet-toolbar">
+          <div class="snippet-toolbar" id="htmlSnippetToolbar">
             <button type="button" data-snippet="html">HTML</button>
             <div class="heading-group">
               <button type="button" id="headingBtn" aria-haspopup="true" aria-expanded="false">Heading ▾</button>
@@ -83,10 +81,6 @@
           <div class="panel-title">CSS
             <div class="panel-controls">
               <button class="collapse-btn" title="Minimizar">▾</button>
-              <button class="focus-btn" title="Focar">⤢</button>
-              <button class="move-up" title="Mover para cima">▲</button>
-              <button class="move-down" title="Mover para baixo">▼</button>
-              <span class="drag-handle" title="Arrastar">☰</span>
             </div>
           </div>
           <div class="code-editor" data-language="css">
@@ -98,10 +92,6 @@
           <div class="panel-title">JavaScript
             <div class="panel-controls">
               <button class="collapse-btn" title="Minimizar">▾</button>
-              <button class="focus-btn" title="Focar">⤢</button>
-              <button class="move-up" title="Mover para cima">▲</button>
-              <button class="move-down" title="Mover para baixo">▼</button>
-              <span class="drag-handle" title="Arrastar">☰</span>
             </div>
           </div>
           <div class="code-editor" data-language="javascript">
@@ -118,13 +108,7 @@
           <div id="statusBox">Conectando...</div>
         </div>
         <div class="preview-panel">
-          <div class="panel-title">Preview
-            <div class="panel-controls">
-              <button class="move-up" title="Mover para cima">▲</button>
-              <button class="move-down" title="Mover para baixo">▼</button>
-              <span class="drag-handle" title="Arrastar">☰</span>
-            </div>
-          </div>
+          <div class="panel-title">Preview</div>
           <iframe id="previewFrame" title="Preview do site"></iframe>
         </div>
       </section>
