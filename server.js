@@ -1,37 +1,17 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
-const fs = require('fs');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
+const database = require('./database');
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 const publicDir = path.join(__dirname, 'public');
-const dataFile = process.env.DATA_FILE || path.join(__dirname, 'data', 'store.json');
 const rooms = new Map();
 const sessions = new Map();
 const SESSION_DURATION = 1000 * 60 * 60 * 24 * 7;
-
-function readStore() {
-  try {
-    const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
-    return {
-      users: Array.isArray(data.users) ? data.users : [],
-      projects: Array.isArray(data.projects) ? data.projects : []
-    };
-  } catch {
-    return { users: [], projects: [] };
-  }
-}
-
-let store = readStore();
-
-function saveStore() {
-  fs.mkdirSync(path.dirname(dataFile), { recursive: true });
-  fs.writeFileSync(dataFile, JSON.stringify(store, null, 2), 'utf8');
-}
 
 function parseCookies(request) {
   return Object.fromEntries(
@@ -48,7 +28,7 @@ function parseCookies(request) {
   );
 }
 
-function getSignedInUser(request) {
+async function getSignedInUser(request) {
   const sessionId = parseCookies(request).sessionId;
   const session = sessions.get(sessionId);
 
@@ -57,7 +37,7 @@ function getSignedInUser(request) {
     return null;
   }
 
-  return store.users.find((user) => user.id === session.userId) || null;
+  return database.findUserById(session.userId);
 }
 
 function publicUser(user) {
@@ -94,16 +74,33 @@ function passwordMatches(password, savedPassword) {
   return crypto.timingSafeEqual(Buffer.from(storedHash, 'hex'), Buffer.from(calculatedHash, 'hex'));
 }
 
+function asyncRoute(handler) {
+  return (request, response, next) => Promise.resolve(handler(request, response, next)).catch(next);
+}
+
 function requireAuth(request, response, next) {
-  const user = getSignedInUser(request);
-  if (!user) return response.status(401).json({ error: 'Faça login para continuar.' });
-  request.user = user;
-  next();
+  getSignedInUser(request)
+    .then((user) => {
+      if (!user) {
+        response.status(401).json({ error: 'Faça login para continuar.' });
+        return;
+      }
+      request.user = user;
+      next();
+    })
+    .catch(next);
 }
 
 function requirePageAuth(request, response, next) {
-  if (!getSignedInUser(request)) return response.redirect('/login');
-  next();
+  getSignedInUser(request)
+    .then((user) => {
+      if (!user) {
+        response.redirect('/login');
+        return;
+      }
+      next();
+    })
+    .catch(next);
 }
 
 function projectPayload(project) {
@@ -135,15 +132,18 @@ function makeProject(ownerId, title = 'Untitled') {
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/health', (request, response) => {
-  response.status(200).json({ status: 'ok' });
+  response.status(200).json({
+    status: 'ok',
+    database: database.isPostgresEnabled() ? 'postgresql' : 'json'
+  });
 });
 
-app.get('/api/auth/me', (request, response) => {
-  const user = getSignedInUser(request);
+app.get('/api/auth/me', asyncRoute(async (request, response) => {
+  const user = await getSignedInUser(request);
   response.json({ user: user ? publicUser(user) : null });
-});
+}));
 
-app.post('/api/auth/register', (request, response) => {
+app.post('/api/auth/register', asyncRoute(async (request, response) => {
   const name = String(request.body.name || '').trim();
   const email = String(request.body.email || '').trim().toLowerCase();
   const password = String(request.body.password || '');
@@ -157,21 +157,27 @@ app.post('/api/auth/register', (request, response) => {
   if (password.length < 6) {
     return response.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres.' });
   }
-  if (store.users.some((user) => user.email === email)) {
+  if (await database.findUserByEmail(email)) {
     return response.status(409).json({ error: 'Este e-mail já está cadastrado.' });
   }
 
   const user = { id: crypto.randomUUID(), name, email, password: hashPassword(password) };
-  store.users.push(user);
-  saveStore();
+  try {
+    await database.createUser(user);
+  } catch (error) {
+    if (error.code === '23505') {
+      return response.status(409).json({ error: 'Este e-mail já está cadastrado.' });
+    }
+    throw error;
+  }
   createSession(response, user.id);
   response.status(201).json({ user: publicUser(user) });
-});
+}));
 
-app.post('/api/auth/login', (request, response) => {
+app.post('/api/auth/login', asyncRoute(async (request, response) => {
   const email = String(request.body.email || '').trim().toLowerCase();
   const password = String(request.body.password || '');
-  const user = store.users.find((item) => item.email === email);
+  const user = await database.findUserByEmail(email);
 
   if (!user || !passwordMatches(password, user.password)) {
     return response.status(401).json({ error: 'E-mail ou senha incorretos.' });
@@ -179,59 +185,54 @@ app.post('/api/auth/login', (request, response) => {
 
   createSession(response, user.id);
   response.json({ user: publicUser(user) });
-});
+}));
 
 app.post('/api/auth/logout', (request, response) => {
   clearSession(request, response);
   response.status(204).end();
 });
 
-app.get('/api/projects', requireAuth, (request, response) => {
-  const projects = store.projects
-    .filter((project) => project.ownerId === request.user.id)
-    .sort((first, second) => new Date(second.updatedAt) - new Date(first.updatedAt))
-    .map(projectPayload);
+app.get('/api/projects', requireAuth, asyncRoute(async (request, response) => {
+  const projects = (await database.listProjectsByOwner(request.user.id)).map(projectPayload);
   response.json({ projects });
-});
+}));
 
-app.post('/api/projects', requireAuth, (request, response) => {
+app.post('/api/projects', requireAuth, asyncRoute(async (request, response) => {
   const title = String(request.body.title || 'Untitled').trim().slice(0, 80) || 'Untitled';
-  const project = makeProject(request.user.id, title);
-  store.projects.push(project);
-  saveStore();
+  const project = await database.createProject(makeProject(request.user.id, title));
   response.status(201).json({ project: projectPayload(project) });
-});
+}));
 
-app.get('/api/projects/:projectId', requireAuth, (request, response) => {
-  const project = store.projects.find((item) => item.id === request.params.projectId && item.ownerId === request.user.id);
+app.get('/api/projects/:projectId', requireAuth, asyncRoute(async (request, response) => {
+  const project = await database.findProjectByIdForOwner(request.params.projectId, request.user.id);
   if (!project) return response.status(404).json({ error: 'Projeto não encontrado.' });
   response.json({ project: projectPayload(project) });
-});
+}));
 
-app.put('/api/projects/:projectId', requireAuth, (request, response) => {
-  const project = store.projects.find((item) => item.id === request.params.projectId && item.ownerId === request.user.id);
+app.put('/api/projects/:projectId', requireAuth, asyncRoute(async (request, response) => {
+  const project = await database.findProjectByIdForOwner(request.params.projectId, request.user.id);
   if (!project) return response.status(404).json({ error: 'Projeto não encontrado.' });
 
   const fields = ['html', 'css', 'js'];
+  const changes = {};
   for (const field of fields) {
     if (request.body[field] !== undefined) {
       if (typeof request.body[field] !== 'string') {
         return response.status(400).json({ error: `O campo ${field} precisa ser texto.` });
       }
-      project[field] = request.body[field];
+      changes[field] = request.body[field];
     }
   }
 
   if (request.body.title !== undefined) {
     const title = String(request.body.title).trim().slice(0, 80);
     if (!title) return response.status(400).json({ error: 'O título não pode ficar vazio.' });
-    project.title = title;
+    changes.title = title;
   }
 
-  project.updatedAt = new Date().toISOString();
-  saveStore();
-  response.json({ project: projectPayload(project) });
-});
+  const savedProject = await database.updateProject(request.params.projectId, request.user.id, changes);
+  response.json({ project: projectPayload(savedProject) });
+}));
 
 app.get('/', (request, response) => {
   response.redirect('/login');
@@ -259,8 +260,13 @@ app.use('/api', (request, response) => {
   response.status(404).json({ error: 'Rota não encontrada.' });
 });
 
-app.get('*', (request, response) => {
-  response.redirect(getSignedInUser(request) ? '/dashboard' : '/login');
+app.get('*', asyncRoute(async (request, response) => {
+  response.redirect((await getSignedInUser(request)) ? '/dashboard' : '/login');
+}));
+
+app.use((error, request, response, next) => {
+  console.error('Erro na aplicação:', error);
+  response.status(500).json({ error: 'Não foi possível acessar os dados do projeto.' });
 });
 
 io.on('connection', (socket) => {
@@ -309,13 +315,31 @@ io.on('connection', (socket) => {
   });
 });
 
-function startServer() {
+async function startServer() {
+  await database.initializeDatabase();
   const port = process.env.PORT || 3000;
-  server.listen(port, '0.0.0.0', () => {
-    console.log(`Servidor rodando em http://0.0.0.0:${port}`);
+  return new Promise((resolve, reject) => {
+    const handleError = (error) => {
+      server.off('listening', handleListening);
+      reject(error);
+    };
+    const handleListening = () => {
+      server.off('error', handleError);
+      console.log(`Servidor rodando em http://0.0.0.0:${port}`);
+      resolve(server);
+    };
+
+    server.once('error', handleError);
+    server.once('listening', handleListening);
+    server.listen(port, '0.0.0.0');
   });
 }
 
-if (require.main === module) startServer();
+if (require.main === module) {
+  startServer().catch((error) => {
+    console.error('Não foi possível iniciar o servidor:', error);
+    process.exitCode = 1;
+  });
+}
 
 module.exports = { app, server, io, startServer };

@@ -4,11 +4,14 @@
   "description": "Editor online colaborativo estilo CodePen para HTML, CSS e JavaScript",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "db:import-json": "node --env-file-if-exists=.env scripts/import-json.js",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+    "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test"
   },
   "dependencies": {
     "express": "^4.19.0",
+    "pg": "^8.13.1",
     "socket.io": "^4.6.3"
   },
   "devDependencies": {
