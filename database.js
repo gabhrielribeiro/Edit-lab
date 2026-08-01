@@ -12,6 +12,14 @@ const pool = databaseUrl
   })
   : null;
 
+if (pool) {
+  pool.query("SELECT NOW()")
+    .then(() => console.log("✅ PostgreSQL conectado com sucesso!"))
+    .catch(err => console.error("❌ Erro ao conectar:", err.message));
+} else {
+  console.log("⚠️ DATABASE_URL não encontrada. Usando store.json.");
+}
+
 let migrationPromise;
 let jsonStore = readJsonStore();
 
