@@ -81,6 +81,43 @@
           <div class="panel-title">CSS
             <div class="panel-controls">
               <button class="collapse-btn" title="Minimizar">▾</button>
+              <button type="button" class="snippet-menu-btn" id="cssSnippetMenuBtn" aria-controls="cssSnippetToolbar" aria-expanded="false">CSS</button>
+            </div>
+          </div>
+          <div class="snippet-toolbar" id="cssSnippetToolbar">
+            <button type="button" data-css-snippet="body">Body</button>
+            <button type="button" data-css-snippet="class">.Classe</button>
+            <div class="css-command-group">
+              <button type="button" data-css-menu-trigger="layout" aria-haspopup="true" aria-expanded="false">Layout ▾</button>
+              <div class="css-command-menu" id="cssLayoutMenu" data-css-menu="layout" aria-hidden="true">
+                <button type="button" data-css-snippet="flex">Flex</button>
+                <button type="button" data-css-snippet="grid">Grid</button>
+                <button type="button" data-css-snippet="center">Centralizar</button>
+              </div>
+            </div>
+            <div class="css-command-group">
+              <button type="button" data-css-menu-trigger="text" aria-haspopup="true" aria-expanded="false">Texto ▾</button>
+              <div class="css-command-menu" id="cssTextMenu" data-css-menu="text" aria-hidden="true">
+                <button type="button" data-css-snippet="color">Cor</button>
+                <button type="button" data-css-snippet="font">Fonte</button>
+                <button type="button" data-css-snippet="align">Alinhar</button>
+              </div>
+            </div>
+            <div class="css-command-group">
+              <button type="button" data-css-menu-trigger="spacing" aria-haspopup="true" aria-expanded="false">Espaço ▾</button>
+              <div class="css-command-menu" id="cssSpacingMenu" data-css-menu="spacing" aria-hidden="true">
+                <button type="button" data-css-snippet="margin">Margin</button>
+                <button type="button" data-css-snippet="padding">Padding</button>
+                <button type="button" data-css-snippet="border">Borda</button>
+              </div>
+            </div>
+            <div class="css-command-group">
+              <button type="button" data-css-menu-trigger="effects" aria-haspopup="true" aria-expanded="false">Efeitos ▾</button>
+              <div class="css-command-menu" id="cssEffectsMenu" data-css-menu="effects" aria-hidden="true">
+                <button type="button" data-css-snippet="background">Fundo</button>
+                <button type="button" data-css-snippet="shadow">Sombra</button>
+                <button type="button" data-css-snippet="transition">Transição</button>
+              </div>
             </div>
           </div>
           <div class="code-editor" data-language="css">

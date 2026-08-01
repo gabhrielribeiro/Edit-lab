@@ -207,6 +207,10 @@ button {
   display: flex;
 }
 
+.editor-panel.minimized .snippet-toolbar {
+  display: none !important;
+}
+
 .snippet-toolbar button {
   border: 1px solid #334155;
   border-radius: 10px;
@@ -224,7 +228,8 @@ button {
 }
 
 .heading-group > button,
-.format-group > button {
+.format-group > button,
+.css-command-group > button {
   border: 1px solid #334155;
   border-radius: 10px;
   background: #1d4ed8;
@@ -235,7 +240,8 @@ button {
 }
 
 .heading-group.open > button,
-.format-group.open > button {
+.format-group.open > button,
+.css-command-group.open > button {
   background: #1d4ed8;
 }
 
@@ -246,7 +252,8 @@ button {
 .heading-group,
 .format-group,
 .break-group,
-.list-group {
+.list-group,
+.css-command-group {
   position: relative;
   display: inline-flex;
   align-items: stretch;
@@ -255,7 +262,8 @@ button {
 .heading-menu,
 .format-menu,
 .break-menu,
-.list-menu {
+.list-menu,
+.css-command-menu {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
@@ -273,14 +281,16 @@ button {
 .heading-menu.open,
 .format-menu.open,
 .break-menu.open,
-.list-menu.open {
+.list-menu.open,
+.css-command-menu.open {
   display: flex;
 }
 
 .heading-menu button,
 .format-menu button,
 .break-menu button,
-.list-menu button {
+.list-menu button,
+.css-command-menu button {
   background: transparent;
   border: none;
   color: #dbeafe;
@@ -294,7 +304,8 @@ button {
 .heading-menu button:hover,
 .format-menu button:hover,
 .break-menu button:hover,
-.list-menu button:hover {
+.list-menu button:hover,
+.css-command-menu button:hover {
   background: rgba(255,255,255,0.03);
 }
 

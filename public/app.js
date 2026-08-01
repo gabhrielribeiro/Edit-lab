@@ -457,6 +457,60 @@ function insertHtmlSnippet(editor, type) {
   editor.selectionEnd = cursorEnd;
 }
 
+function insertCssSnippet(editor, type) {
+  const value = editor.value;
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+  const selection = value.slice(start, end).trim();
+  const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+  const currentLine = value.slice(lineStart, start);
+  const indentation = (currentLine.match(/^[\t ]*/) || [''])[0];
+  const prefix = currentLine.trim() ? `\n${indentation}` : '';
+  const properties = {
+    flex: 'display: flex;',
+    grid: 'display: grid;',
+    center: 'display: grid;\nplace-items: center;',
+    color: 'color: #ffffff;',
+    font: 'font-family: Arial, sans-serif;',
+    align: 'text-align: center;',
+    margin: 'margin: 0;',
+    padding: 'padding: 1rem;',
+    border: 'border: 1px solid #cbd5e1;',
+    background: 'background: #ffffff;',
+    shadow: 'box-shadow: 0 8px 24px rgba(15, 23, 42, .16);',
+    transition: 'transition: all .2s ease;'
+  };
+  let snippet = '';
+  let cursorStart = start;
+  let cursorEnd = start;
+
+  if (type === 'body' || type === 'class') {
+    const selector = type === 'body' ? 'body' : `.${selection || 'classe'}`;
+    const innerIndentation = indentation + '  ';
+    snippet = `${prefix}${selector} {\n${innerIndentation}\n${indentation}}`;
+
+    if (type === 'class' && !selection) {
+      cursorStart = start + prefix.length + 1;
+      cursorEnd = cursorStart + 'classe'.length;
+    } else {
+      cursorStart = start + prefix.length + selector.length + 3 + innerIndentation.length;
+      cursorEnd = cursorStart;
+    }
+  } else {
+    const property = properties[type];
+    if (!property) return;
+    const formattedProperty = property.replace('\n', `\n${indentation}`);
+    snippet = `${prefix}${formattedProperty}\n${indentation}`;
+    cursorStart = start + snippet.length;
+    cursorEnd = cursorStart;
+  }
+
+  editor.value = value.slice(0, start) + snippet + value.slice(end);
+  focusEditorWithoutScrolling(editor);
+  editor.selectionStart = cursorStart;
+  editor.selectionEnd = cursorEnd;
+}
+
 function buildDownloadHtml() {
   const html = htmlEditor.value;
   const css = cssEditor.value;
@@ -537,6 +591,57 @@ function setSnippetToolbarOpen(isOpen) {
 
 snippetMenuBtn?.addEventListener('click', () => {
   setSnippetToolbarOpen(true);
+});
+
+const cssSnippetMenuBtn = document.getElementById('cssSnippetMenuBtn');
+const cssSnippetToolbar = document.getElementById('cssSnippetToolbar');
+
+function setCssSnippetToolbarOpen(isOpen) {
+  if (!cssSnippetMenuBtn || !cssSnippetToolbar) return;
+  cssSnippetToolbar.classList.toggle('is-open', isOpen);
+  cssSnippetMenuBtn.setAttribute('aria-expanded', String(isOpen));
+}
+
+function closeCssCommandMenus(exceptMenu) {
+  document.querySelectorAll('.css-command-menu.open').forEach((menu) => {
+    if (menu === exceptMenu) return;
+    menu.classList.remove('open');
+    menu.setAttribute('aria-hidden', 'true');
+    menu.closest('.css-command-group')?.classList.remove('open');
+    document.querySelector(`[data-css-menu-trigger="${menu.dataset.cssMenu}"]`)?.setAttribute('aria-expanded', 'false');
+  });
+}
+
+cssSnippetMenuBtn?.addEventListener('click', () => {
+  setCssSnippetToolbarOpen(true);
+});
+
+document.querySelectorAll('[data-css-menu-trigger]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const menu = document.querySelector(`[data-css-menu="${button.dataset.cssMenuTrigger}"]`);
+    if (!menu) return;
+    const willOpen = !menu.classList.contains('open');
+    closeCssCommandMenus(menu);
+    menu.classList.toggle('open', willOpen);
+    menu.setAttribute('aria-hidden', String(!willOpen));
+    button.closest('.css-command-group')?.classList.toggle('open', willOpen);
+    button.setAttribute('aria-expanded', String(willOpen));
+  });
+});
+
+document.querySelectorAll('[data-css-snippet]').forEach((button) => {
+  button.addEventListener('click', () => {
+    insertCssSnippet(cssEditor, button.dataset.cssSnippet);
+    updateSyntaxHighlight(cssEditor);
+    updatePreview();
+    emitCode();
+    closeCssCommandMenus();
+  });
+});
+
+document.addEventListener('click', (event) => {
+  if (event.target.closest('.css-command-group')) return;
+  closeCssCommandMenus();
 });
 
 const snippetButtons = document.querySelectorAll('.snippet-toolbar button[data-snippet]');
