@@ -417,12 +417,7 @@ button {
 }
 
 .syntax-highlight {
-  overflow: hidden;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  word-break: break-word;
-  pointer-events: none;
-  color: #d4d4d4;
+  display: none;
 }
 
 .syntax-highlight code {
@@ -435,8 +430,8 @@ button {
   border: 0;
   resize: vertical;
   background: transparent;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
+  color: #d4d4d4;
+  -webkit-text-fill-color: #d4d4d4;
   caret-color: #f8fafc;
   position: relative;
   z-index: 2;
