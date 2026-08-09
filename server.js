@@ -129,6 +129,57 @@ function makeProject(ownerId, title = 'Untitled') {
   };
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildPublishedProjectPage(project) {
+  const html = String(project.html || '');
+  const css = String(project.css || '');
+  const js = String(project.js || '').replace(/<\/script>/gi, '<\\/script>');
+  const hasFullStructure = /<!doctype html>/i.test(html) || /<html[\s>]/i.test(html);
+  const hasStyleTag = /<style[\s>]/i.test(html);
+  const hasCssLinkTag = /<link[^>]+rel=["']stylesheet["'][^>]*>/i.test(html);
+  const hasScriptTag = /<script[\s>]/i.test(html);
+
+  if (hasFullStructure) {
+    let output = html;
+
+    if (css && !hasStyleTag && !hasCssLinkTag) {
+      output = /<\/head>/i.test(output)
+        ? output.replace(/<\/head>/i, `<style>${css}</style>\n</head>`)
+        : `${output}\n<style>${css}</style>`;
+    }
+
+    if (js && !hasScriptTag) {
+      output = /<\/body>/i.test(output)
+        ? output.replace(/<\/body>/i, `<script>${js}<\/script>\n</body>`)
+        : `${output}\n<script>${js}<\/script>`;
+    }
+
+    return output;
+  }
+
+  return `<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml(project.title || 'Página criada no Edito Cab')}</title>
+    ${css ? `<style>${css}</style>` : ''}
+  </head>
+  <body>
+    ${html}
+    ${js ? `<script>${js}<\/script>` : ''}
+  </body>
+</html>`;
+}
+
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/health', (request, response) => {
@@ -249,6 +300,13 @@ app.get('/cadastro', (request, response) => {
 app.get('/dashboard', requirePageAuth, (request, response) => {
   response.sendFile(path.join(publicDir, 'dashboard.html'));
 });
+
+app.get('/pagina/:projectId', asyncRoute(async (request, response) => {
+  const project = await database.findProjectById(request.params.projectId);
+  if (!project) return response.status(404).send('Página não encontrada.');
+
+  response.type('html').send(buildPublishedProjectPage(project));
+}));
 
 app.get('/p/:projectId', requirePageAuth, (request, response) => {
   response.sendFile(path.join(publicDir, 'index.html'));

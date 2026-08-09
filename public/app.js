@@ -12,6 +12,9 @@ const previewFrame = document.getElementById('previewFrame');
 const usersList = document.getElementById('usersList');
 const statusBox = document.getElementById('statusBox');
 const copyLinkBtn = document.getElementById('copyLinkBtn');
+const shareMenuBtn = document.getElementById('shareMenuBtn');
+const shareMenu = document.getElementById('shareMenu');
+const viewProjectBtn = document.getElementById('viewProjectBtn');
 const downloadBtn = document.getElementById('downloadBtn');
 const saveProjectBtn = document.getElementById('saveProjectBtn');
 const projectTitleInput = document.getElementById('projectTitleInput');
@@ -440,6 +443,34 @@ function insertHtmlSnippet(editor, type) {
     snippet = `<hr />`;
     cursorStart = value.slice(0, start).length + snippet.length;
     cursorEnd = cursorStart;
+  } else if (type === 'form') {
+    snippet = `<form action="" method="post">\n  \n</form>`;
+    cursorStart = value.slice(0, start).length + snippet.indexOf('\n  ') + 3;
+    cursorEnd = cursorStart;
+  } else if (type === 'label') {
+    snippet = `<label for="">Texto</label>`;
+    cursorStart = value.slice(0, start).length + snippet.indexOf('""') + 1;
+    cursorEnd = cursorStart;
+  } else if (type === 'input') {
+    snippet = `<input type="text" id="" name="" />`;
+    cursorStart = value.slice(0, start).length + snippet.indexOf('id=""') + 4;
+    cursorEnd = cursorStart;
+  } else if (type === 'textarea') {
+    snippet = `<textarea id="" name="" rows="4"></textarea>`;
+    cursorStart = value.slice(0, start).length + snippet.indexOf('id=""') + 4;
+    cursorEnd = cursorStart;
+  } else if (type === 'select') {
+    snippet = `<select id="" name="">\n  <option value="">Selecione</option>\n</select>`;
+    cursorStart = value.slice(0, start).length + snippet.indexOf('id=""') + 4;
+    cursorEnd = cursorStart;
+  } else if (type === 'option') {
+    snippet = `<option value="">Opção</option>`;
+    cursorStart = value.slice(0, start).length + snippet.indexOf('""') + 1;
+    cursorEnd = cursorStart;
+  } else if (type === 'button') {
+    snippet = `<button type="submit">Enviar</button>`;
+    cursorStart = value.slice(0, start).length + snippet.indexOf('Enviar');
+    cursorEnd = cursorStart + 'Enviar'.length;
   } else {
     snippet = `<${type}>${selection || ''}</${type}>`;
     if (!selection) {
@@ -467,31 +498,57 @@ function insertCssSnippet(editor, type) {
   const indentation = (currentLine.match(/^[\t ]*/) || [''])[0];
   const prefix = currentLine.trim() ? `\n${indentation}` : '';
   const properties = {
-    flex: 'display: flex;',
-    grid: 'display: grid;',
-    center: 'display: grid;\nplace-items: center;',
+    'background-color': 'background-color: #ffffff;',
     color: 'color: #ffffff;',
-    font: 'font-family: Arial, sans-serif;',
-    align: 'text-align: center;',
+    opacity: 'opacity: 1;',
+    'font-family': 'font-family: Arial, sans-serif;',
+    display: 'display: flex;',
+    'justify-content': 'justify-content: center;',
+    'align-items': 'align-items: center;',
+    'flex-direction': 'flex-direction: column;',
+    gap: 'gap: 1rem;',
     margin: 'margin: 0;',
     padding: 'padding: 1rem;',
+    width: 'width: 100%;',
+    height: 'height: 100%;',
+    'max-width': 'max-width: 1200px;',
+    'font-size': 'font-size: 1rem;',
+    'font-weight': 'font-weight: 700;',
+    'text-align': 'text-align: center;',
+    'line-height': 'line-height: 1.5;',
+    position: 'position: relative;',
+    top: 'top: 0;',
+    left: 'left: 0;',
+    right: 'right: 0;',
+    bottom: 'bottom: 0;',
+    'z-index': 'z-index: 1;',
     border: 'border: 1px solid #cbd5e1;',
-    background: 'background: #ffffff;',
-    shadow: 'box-shadow: 0 8px 24px rgba(15, 23, 42, .16);',
-    transition: 'transition: all .2s ease;'
+    'border-radius': 'border-radius: .5rem;',
+    'box-shadow': 'box-shadow: 0 8px 24px rgba(15, 23, 42, .16);',
+    transition: 'transition: all .2s ease;',
+    cursor: 'cursor: pointer;'
+  };
+  const selectorTemplates = {
+    element: { prefix: '', name: 'elemento', suffix: '' },
+    class: { prefix: '.', name: 'classe', suffix: '' },
+    id: { prefix: '#', name: 'id', suffix: '' },
+    universal: { prefix: '', name: '*', suffix: '', selectName: false },
+    hover: { prefix: '', name: 'elemento', suffix: ':hover' }
   };
   let snippet = '';
   let cursorStart = start;
   let cursorEnd = start;
 
-  if (type === 'body' || type === 'class') {
-    const selector = type === 'body' ? 'body' : `.${selection || 'classe'}`;
+  if (selectorTemplates[type]) {
+    const template = selectorTemplates[type];
+    const selectorName = selection || template.name;
+    const selector = `${template.prefix}${selectorName}${template.suffix}`;
     const innerIndentation = indentation + '  ';
     snippet = `${prefix}${selector} {\n${innerIndentation}\n${indentation}}`;
 
-    if (type === 'class' && !selection) {
-      cursorStart = start + prefix.length + 1;
-      cursorEnd = cursorStart + 'classe'.length;
+    if (!selection && template.selectName !== false) {
+      cursorStart = start + prefix.length + template.prefix.length;
+      cursorEnd = cursorStart + template.name.length;
     } else {
       cursorStart = start + prefix.length + selector.length + 3 + innerIndentation.length;
       cursorEnd = cursorStart;
@@ -509,6 +566,61 @@ function insertCssSnippet(editor, type) {
   focusEditorWithoutScrolling(editor);
   editor.selectionStart = cursorStart;
   editor.selectionEnd = cursorEnd;
+}
+
+function insertJavaScriptSnippet(editor, type) {
+  const value = editor.value;
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+  const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+  const currentLine = value.slice(lineStart, start);
+  const indentation = (currentLine.match(/^[\t ]*/) || [''])[0];
+  const prefix = currentLine.trim() ? `\n${indentation}` : '';
+  const cursorMarker = '{{CURSOR}}';
+  const snippets = {
+    const: 'const nome = valor;',
+    let: 'let nome = valor;',
+    var: 'var nome = valor;',
+    function: `function nome() {\n  ${cursorMarker}\n}`,
+    'arrow-function': `const nome = () => {\n  ${cursorMarker}\n};`,
+    return: 'return valor;',
+    if: `if (condicao) {\n  ${cursorMarker}\n} else {\n  \n}`,
+    switch: `switch (valor) {\n  case 'caso':\n    break;\n  default:\n    break;\n}`,
+    for: `for (let i = 0; i < itens.length; i += 1) {\n  ${cursorMarker}\n}`,
+    while: `while (condicao) {\n  ${cursorMarker}\n}`,
+    'for-each': `itens.forEach((item) => {\n  ${cursorMarker}\n});`,
+    'query-selector': "const elemento = document.querySelector('.elemento');",
+    'event-listener': `elemento.addEventListener('click', () => {\n  ${cursorMarker}\n});`,
+    'class-toggle': "elemento.classList.toggle('ativo');",
+    push: 'itens.push(valor);',
+    map: `const resultado = itens.map((item) => {\n  return item;\n});`,
+    filter: `const resultado = itens.filter((item) => {\n  return condicao;\n});`,
+    object: `const pessoa = {\n  nome: 'Nome',\n  idade: 0\n};`,
+    destructuring: 'const { nome } = pessoa;',
+    'json-stringify': 'const texto = JSON.stringify(dados);',
+    'async-await': `async function carregarDados() {\n  const resposta = await fetch('URL');\n  return resposta.json();\n}`,
+    fetch: `fetch('URL')\n  .then((resposta) => resposta.json())\n  .then((dados) => {\n    ${cursorMarker}\n  });`,
+    'try-catch': `try {\n  ${cursorMarker}\n} catch (erro) {\n  console.error(erro);\n}`,
+    'console-log': 'console.log(valor);',
+    'console-error': 'console.error(erro);',
+    alert: "alert('Mensagem');"
+  };
+  const template = snippets[type];
+  if (!template) return;
+
+  const formattedTemplate = template.replace(/\n/g, `\n${indentation}`);
+  let snippet = `${prefix}${formattedTemplate}\n${indentation}`;
+  let cursorPosition = snippet.indexOf(cursorMarker);
+
+  if (cursorPosition !== -1) {
+    snippet = snippet.replace(cursorMarker, '');
+  } else {
+    cursorPosition = snippet.length - indentation.length;
+  }
+
+  editor.value = value.slice(0, start) + snippet + value.slice(end);
+  focusEditorWithoutScrolling(editor);
+  editor.selectionStart = editor.selectionEnd = start + cursorPosition;
 }
 
 function buildDownloadHtml() {
@@ -572,34 +684,102 @@ downloadBtn.addEventListener('click', () => {
 saveProjectBtn?.addEventListener('click', saveProject);
 updateSaveButton();
 
-copyLinkBtn.addEventListener('click', async () => {
-  const link = projectId
-    ? `${window.location.origin}${window.location.pathname}`
-    : `${window.location.origin}${window.location.pathname}?room=${roomId}&name=${encodeURIComponent(name)}`;
-  await navigator.clipboard.writeText(link);
-  statusBox.textContent = projectId ? 'Link do projeto copiado!' : 'Link da sala copiado!';
+function setShareMenuOpen(isOpen) {
+  if (!shareMenuBtn || !shareMenu) return;
+  shareMenu.classList.toggle('open', isOpen);
+  shareMenu.setAttribute('aria-hidden', String(!isOpen));
+  shareMenuBtn.setAttribute('aria-expanded', String(isOpen));
+}
+
+function getPublishedProjectUrl() {
+  return projectId
+    ? `${window.location.origin}/pagina/${encodeURIComponent(projectId)}`
+    : null;
+}
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  const input = document.createElement('textarea');
+  input.value = text;
+  input.style.position = 'fixed';
+  input.style.opacity = '0';
+  document.body.appendChild(input);
+  input.select();
+  const copied = document.execCommand('copy');
+  input.remove();
+  if (!copied) throw new Error('Não foi possível copiar o link.');
+}
+
+shareMenuBtn?.addEventListener('click', () => {
+  setShareMenuOpen(!shareMenu.classList.contains('open'));
+});
+
+copyLinkBtn?.addEventListener('click', async () => {
+  const pageUrl = getPublishedProjectUrl();
+  const link = pageUrl || `${window.location.origin}${window.location.pathname}?room=${roomId}&name=${encodeURIComponent(name)}`;
+
+  try {
+    await copyText(link);
+    statusBox.textContent = pageUrl ? 'Link da página copiado!' : 'Link da sala copiado!';
+  } catch {
+    statusBox.textContent = 'Não foi possível copiar o link.';
+  } finally {
+    setShareMenuOpen(false);
+  }
+});
+
+viewProjectBtn?.addEventListener('click', () => {
+  const pageUrl = getPublishedProjectUrl();
+  if (!pageUrl) {
+    statusBox.textContent = 'Salve o projeto para criar uma página com link próprio.';
+    setShareMenuOpen(false);
+    return;
+  }
+  if (projectHasUnsavedChanges) {
+    statusBox.textContent = 'Salve as alterações antes de abrir a página atualizada.';
+    setShareMenuOpen(false);
+    return;
+  }
+
+  window.open(pageUrl, '_blank', 'noopener');
+  setShareMenuOpen(false);
+});
+
+document.addEventListener('click', (event) => {
+  if (event.target.closest('.share-menu-group')) return;
+  setShareMenuOpen(false);
 });
 
 const snippetMenuBtn = document.getElementById('snippetMenuBtn');
 const htmlSnippetToolbar = document.getElementById('htmlSnippetToolbar');
+const htmlSnippetToggle = htmlSnippetToolbar?.closest('.editor-panel')?.querySelector('.collapse-btn');
 
 function setSnippetToolbarOpen(isOpen) {
   if (!snippetMenuBtn || !htmlSnippetToolbar) return;
   htmlSnippetToolbar.classList.toggle('is-open', isOpen);
   snippetMenuBtn.setAttribute('aria-expanded', String(isOpen));
+  htmlSnippetToggle?.setAttribute('aria-expanded', String(isOpen));
+  if (!isOpen) closeHtmlCommandMenus();
 }
 
 snippetMenuBtn?.addEventListener('click', () => {
-  setSnippetToolbarOpen(true);
+  setSnippetToolbarOpen(!htmlSnippetToolbar.classList.contains('is-open'));
 });
 
 const cssSnippetMenuBtn = document.getElementById('cssSnippetMenuBtn');
 const cssSnippetToolbar = document.getElementById('cssSnippetToolbar');
+const cssSnippetToggle = cssSnippetToolbar?.closest('.editor-panel')?.querySelector('.collapse-btn');
 
 function setCssSnippetToolbarOpen(isOpen) {
   if (!cssSnippetMenuBtn || !cssSnippetToolbar) return;
   cssSnippetToolbar.classList.toggle('is-open', isOpen);
   cssSnippetMenuBtn.setAttribute('aria-expanded', String(isOpen));
+  cssSnippetToggle?.setAttribute('aria-expanded', String(isOpen));
+  if (!isOpen) closeCssCommandMenus();
 }
 
 function closeCssCommandMenus(exceptMenu) {
@@ -613,7 +793,33 @@ function closeCssCommandMenus(exceptMenu) {
 }
 
 cssSnippetMenuBtn?.addEventListener('click', () => {
-  setCssSnippetToolbarOpen(true);
+  setCssSnippetToolbarOpen(!cssSnippetToolbar.classList.contains('is-open'));
+});
+
+const jsSnippetMenuBtn = document.getElementById('jsSnippetMenuBtn');
+const jsSnippetToolbar = document.getElementById('jsSnippetToolbar');
+const jsSnippetToggle = jsSnippetToolbar?.closest('.editor-panel')?.querySelector('.collapse-btn');
+
+function setJsSnippetToolbarOpen(isOpen) {
+  if (!jsSnippetMenuBtn || !jsSnippetToolbar) return;
+  jsSnippetToolbar.classList.toggle('is-open', isOpen);
+  jsSnippetMenuBtn.setAttribute('aria-expanded', String(isOpen));
+  jsSnippetToggle?.setAttribute('aria-expanded', String(isOpen));
+  if (!isOpen) closeJsCommandMenus();
+}
+
+function closeJsCommandMenus(exceptMenu) {
+  document.querySelectorAll('.js-command-menu.open').forEach((menu) => {
+    if (menu === exceptMenu) return;
+    menu.classList.remove('open');
+    menu.setAttribute('aria-hidden', 'true');
+    menu.closest('.js-command-group')?.classList.remove('open');
+    document.querySelector(`[data-js-menu-trigger="${menu.dataset.jsMenu}"]`)?.setAttribute('aria-expanded', 'false');
+  });
+}
+
+jsSnippetMenuBtn?.addEventListener('click', () => {
+  setJsSnippetToolbarOpen(!jsSnippetToolbar.classList.contains('is-open'));
 });
 
 document.querySelectorAll('[data-css-menu-trigger]').forEach((button) => {
@@ -639,9 +845,75 @@ document.querySelectorAll('[data-css-snippet]').forEach((button) => {
   });
 });
 
+document.querySelectorAll('[data-js-menu-trigger]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const menu = document.querySelector(`[data-js-menu="${button.dataset.jsMenuTrigger}"]`);
+    if (!menu) return;
+    const willOpen = !menu.classList.contains('open');
+    closeJsCommandMenus(menu);
+    menu.classList.toggle('open', willOpen);
+    menu.setAttribute('aria-hidden', String(!willOpen));
+    button.closest('.js-command-group')?.classList.toggle('open', willOpen);
+    button.setAttribute('aria-expanded', String(willOpen));
+  });
+});
+
+document.querySelectorAll('[data-js-snippet]').forEach((button) => {
+  button.addEventListener('click', () => {
+    insertJavaScriptSnippet(jsEditor, button.dataset.jsSnippet);
+    updateSyntaxHighlight(jsEditor);
+    updatePreview();
+    emitCode();
+    closeJsCommandMenus();
+  });
+});
+
+function closeHtmlCommandMenus(exceptMenu) {
+  document.querySelectorAll('.html-command-menu.open').forEach((menu) => {
+    if (menu === exceptMenu) return;
+    menu.classList.remove('open');
+    menu.setAttribute('aria-hidden', 'true');
+    menu.closest('.html-command-group')?.classList.remove('open');
+    document.querySelector(`[data-html-menu-trigger="${menu.dataset.htmlMenu}"]`)?.setAttribute('aria-expanded', 'false');
+  });
+}
+
+document.querySelectorAll('[data-html-menu-trigger]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const menu = document.querySelector(`[data-html-menu="${button.dataset.htmlMenuTrigger}"]`);
+    if (!menu) return;
+    const willOpen = !menu.classList.contains('open');
+    closeHtmlCommandMenus(menu);
+    menu.classList.toggle('open', willOpen);
+    menu.setAttribute('aria-hidden', String(!willOpen));
+    button.closest('.html-command-group')?.classList.toggle('open', willOpen);
+    button.setAttribute('aria-expanded', String(willOpen));
+  });
+});
+
+document.querySelectorAll('[data-html-snippet]').forEach((button) => {
+  button.addEventListener('click', () => {
+    insertHtmlSnippet(htmlEditor, button.dataset.htmlSnippet);
+    updateSyntaxHighlight(htmlEditor);
+    updatePreview();
+    emitCode();
+    closeHtmlCommandMenus();
+  });
+});
+
 document.addEventListener('click', (event) => {
   if (event.target.closest('.css-command-group')) return;
   closeCssCommandMenus();
+});
+
+document.addEventListener('click', (event) => {
+  if (event.target.closest('.js-command-group')) return;
+  closeJsCommandMenus();
+});
+
+document.addEventListener('click', (event) => {
+  if (event.target.closest('.html-command-group')) return;
+  closeHtmlCommandMenus();
 });
 
 const snippetButtons = document.querySelectorAll('.snippet-toolbar button[data-snippet]');
@@ -758,6 +1030,21 @@ window.addEventListener('load', () => {
     if (el.classList.contains('collapse-btn')) {
       const panel = el.closest('.editor-panel');
       if (!panel) return;
+
+      const snippetToolbar = panel.querySelector('.snippet-toolbar');
+      if (snippetToolbar === htmlSnippetToolbar) {
+        setSnippetToolbarOpen(!snippetToolbar.classList.contains('is-open'));
+        return;
+      }
+      if (snippetToolbar === cssSnippetToolbar) {
+        setCssSnippetToolbarOpen(!snippetToolbar.classList.contains('is-open'));
+        return;
+      }
+      if (snippetToolbar === jsSnippetToolbar) {
+        setJsSnippetToolbarOpen(!snippetToolbar.classList.contains('is-open'));
+        return;
+      }
+
       panel.classList.toggle('minimized');
       // after toggling, update auto preview position
       updateAutoPreview();

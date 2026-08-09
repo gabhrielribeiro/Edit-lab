@@ -111,6 +111,41 @@ button {
   cursor: pointer;
 }
 
+.share-menu-group {
+  position: relative;
+}
+
+.share-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: none;
+  min-width: 156px;
+  padding: 6px;
+  background: #0b1220;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, .6);
+  z-index: 40;
+}
+
+.share-menu.open {
+  display: grid;
+  gap: 3px;
+}
+
+.share-menu button {
+  width: 100%;
+  padding: 8px 10px;
+  color: #dbeafe;
+  background: transparent;
+  text-align: left;
+}
+
+.share-menu button:hover {
+  background: rgba(255, 255, 255, .06);
+}
+
 .panel-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -207,6 +242,26 @@ button {
   display: flex;
 }
 
+#cssSnippetToolbar.is-open,
+#jsSnippetToolbar.is-open {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+#cssSnippetToolbar .css-command-group,
+#jsSnippetToolbar .js-command-group {
+  min-width: 0;
+  width: 100%;
+}
+
+#cssSnippetToolbar .css-command-group > button,
+#jsSnippetToolbar .js-command-group > button {
+  min-width: 0;
+  width: 100%;
+  white-space: nowrap;
+}
+
 .editor-panel.minimized .snippet-toolbar {
   display: none !important;
 }
@@ -229,7 +284,9 @@ button {
 
 .heading-group > button,
 .format-group > button,
-.css-command-group > button {
+.css-command-group > button,
+.js-command-group > button,
+.html-command-group > button {
   border: 1px solid #334155;
   border-radius: 10px;
   background: #1d4ed8;
@@ -241,7 +298,9 @@ button {
 
 .heading-group.open > button,
 .format-group.open > button,
-.css-command-group.open > button {
+.css-command-group.open > button,
+.js-command-group.open > button,
+.html-command-group.open > button {
   background: #1d4ed8;
 }
 
@@ -253,7 +312,9 @@ button {
 .format-group,
 .break-group,
 .list-group,
-.css-command-group {
+.css-command-group,
+.js-command-group,
+.html-command-group {
   position: relative;
   display: inline-flex;
   align-items: stretch;
@@ -263,7 +324,9 @@ button {
 .format-menu,
 .break-menu,
 .list-menu,
-.css-command-menu {
+.css-command-menu,
+.js-command-menu,
+.html-command-menu {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
@@ -282,7 +345,9 @@ button {
 .format-menu.open,
 .break-menu.open,
 .list-menu.open,
-.css-command-menu.open {
+.css-command-menu.open,
+.js-command-menu.open,
+.html-command-menu.open {
   display: flex;
 }
 
@@ -290,7 +355,9 @@ button {
 .format-menu button,
 .break-menu button,
 .list-menu button,
-.css-command-menu button {
+.css-command-menu button,
+.js-command-menu button,
+.html-command-menu button {
   background: transparent;
   border: none;
   color: #dbeafe;
@@ -305,7 +372,9 @@ button {
 .format-menu button:hover,
 .break-menu button:hover,
 .list-menu button:hover,
-.css-command-menu button:hover {
+.css-command-menu button:hover,
+.js-command-menu button:hover,
+.html-command-menu button:hover {
   background: rgba(255,255,255,0.03);
 }
 
@@ -430,10 +499,6 @@ button {
     grid-template-columns: 1fr 1fr;
   }
 
-  .snippet-toolbar {
-    display: flex;
-  }
-
   .snippet-menu-btn {
     display: none;
   }
@@ -468,10 +533,6 @@ button {
 
   .panel-grid {
     grid-template-columns: 1fr;
-  }
-
-  .snippet-toolbar {
-    display: flex;
   }
 
   .heading-menu {
@@ -527,5 +588,12 @@ button {
 
   .preview-panel iframe {
     height: 280px;
+  }
+}
+
+@media (max-width: 440px) {
+  #cssSnippetToolbar.is-open,
+  #jsSnippetToolbar.is-open {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

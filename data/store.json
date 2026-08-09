@@ -12,11 +12,11 @@
       "id": "eba22598-3ef2-4334-9ae5-9c3f04a3bece",
       "ownerId": "610dac4f-a150-4b2d-80b0-b4d88d464024",
       "title": "meu portfolio",
-      "html": "<!DOCTYPE html>\n<html lang=\"pt-BR\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title></title>\n  </head>\n  <body>\n    <h1>sss</h1>\n    <p>sss</p>\n    <img src=\"\" alt=\"\" width=\"\">\n  </body>\n</html>",
-      "css": "body{\n  \n}",
+      "html": "<!DOCTYPE html>\n<html lang=\"pt-BR\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>teste</title>\n  </head>\n  <body>\n    <h1>Minha primeira página</h1>\n    <p> Essa é a minha primeira página </p>\n    <img src=\"https://redacao.rhpravoce.com.br/wp-content/uploads/2024/09/ataque-hacker.jpg\" alt=\"\" width=\"500\">\n  </body>\n</html>",
+      "css": "body{\n  background-color: black;\n  color: red;\n  text-align: center;\n  font-family: Arial, sans-serif;\n  \n  \n  \n}",
       "js": "",
       "createdAt": "2026-07-27T00:20:58.276Z",
-      "updatedAt": "2026-07-31T23:01:52.712Z"
+      "updatedAt": "2026-08-09T06:57:27.208Z"
     }
   ]
 }

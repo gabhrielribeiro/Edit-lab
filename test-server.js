@@ -58,4 +58,10 @@ test('cadastro, criação e salvamento de projeto funcionam', async () => {
   const editor = await agent.get(`/p/${projectId}`);
   assert.equal(editor.status, 200);
   assert.match(editor.text, /EDITO CAB/);
+
+  const publishedPage = await request(app).get(`/pagina/${projectId}`);
+  assert.equal(publishedPage.status, 200);
+  assert.match(publishedPage.text, /<h1>Olá<\/h1>/);
+  assert.match(publishedPage.text, /h1 \{ color: purple; \}/);
+  assert.match(publishedPage.text, /console\.log\("ok"\)/);
 });

@@ -19,7 +19,13 @@
           <button type="button" id="saveProjectBtn">Salvar</button>
           <span class="save-state" id="saveStatus">Salvo</span>
           <button id="downloadBtn">Baixar página</button>
-          <button id="copyLinkBtn">Copiar link da sala</button>
+          <div class="share-menu-group">
+            <button type="button" id="shareMenuBtn" aria-controls="shareMenu" aria-expanded="false">Copiar link ▾</button>
+            <div class="share-menu" id="shareMenu" aria-hidden="true">
+              <button type="button" id="copyLinkBtn">Copiar link</button>
+              <button type="button" id="viewProjectBtn">Ver página</button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -27,7 +33,7 @@
         <div class="editor-panel">
           <div class="panel-title">HTML
             <div class="panel-controls">
-              <button class="collapse-btn" title="Minimizar">▾</button>
+              <button type="button" class="collapse-btn" title="Mostrar ou ocultar tags" aria-controls="htmlSnippetToolbar" aria-expanded="false">▾</button>
               <button type="button" class="snippet-menu-btn" id="snippetMenuBtn" aria-controls="htmlSnippetToolbar" aria-expanded="false">Tags</button>
             </div>
           </div>
@@ -68,6 +74,30 @@
                 <button type="button" data-list="li">LI</button>
               </div>
             </div>
+            <div class="html-command-group">
+              <button type="button" data-html-menu-trigger="semantic" aria-haspopup="true" aria-expanded="false">Semânticas ▾</button>
+              <div class="html-command-menu" data-html-menu="semantic" aria-hidden="true">
+                <button type="button" data-html-snippet="header">header</button>
+                <button type="button" data-html-snippet="nav">nav</button>
+                <button type="button" data-html-snippet="aside">aside</button>
+                <button type="button" data-html-snippet="section">section</button>
+                <button type="button" data-html-snippet="article">article</button>
+                <button type="button" data-html-snippet="footer">footer</button>
+                <button type="button" data-html-snippet="div">div</button>
+              </div>
+            </div>
+            <div class="html-command-group">
+              <button type="button" data-html-menu-trigger="form" aria-haspopup="true" aria-expanded="false">Formulário ▾</button>
+              <div class="html-command-menu" data-html-menu="form" aria-hidden="true">
+                <button type="button" data-html-snippet="form">form</button>
+                <button type="button" data-html-snippet="label">label</button>
+                <button type="button" data-html-snippet="input">input</button>
+                <button type="button" data-html-snippet="textarea">textarea</button>
+                <button type="button" data-html-snippet="select">select</button>
+                <button type="button" data-html-snippet="option">option</button>
+                <button type="button" data-html-snippet="button">button</button>
+              </div>
+            </div>
             <button type="button" data-snippet="a">A</button>
             <button type="button" data-snippet="p">P</button>
             <button type="button" data-snippet="img">IMG</button>
@@ -80,43 +110,88 @@
         <div class="editor-panel">
           <div class="panel-title">CSS
             <div class="panel-controls">
-              <button class="collapse-btn" title="Minimizar">▾</button>
+              <button type="button" class="collapse-btn" title="Mostrar ou ocultar comandos CSS" aria-controls="cssSnippetToolbar" aria-expanded="false">▾</button>
               <button type="button" class="snippet-menu-btn" id="cssSnippetMenuBtn" aria-controls="cssSnippetToolbar" aria-expanded="false">CSS</button>
             </div>
           </div>
           <div class="snippet-toolbar" id="cssSnippetToolbar">
-            <button type="button" data-css-snippet="body">Body</button>
-            <button type="button" data-css-snippet="class">.Classe</button>
             <div class="css-command-group">
-              <button type="button" data-css-menu-trigger="layout" aria-haspopup="true" aria-expanded="false">Layout ▾</button>
-              <div class="css-command-menu" id="cssLayoutMenu" data-css-menu="layout" aria-hidden="true">
-                <button type="button" data-css-snippet="flex">Flex</button>
-                <button type="button" data-css-snippet="grid">Grid</button>
-                <button type="button" data-css-snippet="center">Centralizar</button>
+              <button type="button" data-css-menu-trigger="selector" aria-haspopup="true" aria-expanded="false">Seletor ▾</button>
+              <div class="css-command-menu" id="cssSelectorMenu" data-css-menu="selector" aria-hidden="true">
+                <button type="button" data-css-snippet="element">elemento</button>
+                <button type="button" data-css-snippet="class">.classe</button>
+                <button type="button" data-css-snippet="id">#id</button>
+                <button type="button" data-css-snippet="universal">*</button>
+                <button type="button" data-css-snippet="hover">:hover</button>
+              </div>
+            </div>
+            <div class="css-command-group">
+              <button type="button" data-css-menu-trigger="colors" aria-haspopup="true" aria-expanded="false">Cores ▾</button>
+              <div class="css-command-menu" id="cssColorsMenu" data-css-menu="colors" aria-hidden="true">
+                <button type="button" data-css-snippet="color">color</button>
+                <button type="button" data-css-snippet="background-color">background-color</button>
+                <button type="button" data-css-snippet="opacity">opacity</button>
               </div>
             </div>
             <div class="css-command-group">
               <button type="button" data-css-menu-trigger="text" aria-haspopup="true" aria-expanded="false">Texto ▾</button>
               <div class="css-command-menu" id="cssTextMenu" data-css-menu="text" aria-hidden="true">
-                <button type="button" data-css-snippet="color">Cor</button>
-                <button type="button" data-css-snippet="font">Fonte</button>
-                <button type="button" data-css-snippet="align">Alinhar</button>
+                <button type="button" data-css-snippet="font-size">font-size</button>
+                <button type="button" data-css-snippet="font-family">font-family</button>
+                <button type="button" data-css-snippet="font-weight">font-weight</button>
+                <button type="button" data-css-snippet="text-align">text-align</button>
+                <button type="button" data-css-snippet="line-height">line-height</button>
               </div>
             </div>
             <div class="css-command-group">
-              <button type="button" data-css-menu-trigger="spacing" aria-haspopup="true" aria-expanded="false">Espaço ▾</button>
+              <button type="button" data-css-menu-trigger="size" aria-haspopup="true" aria-expanded="false">Tamanho ▾</button>
+              <div class="css-command-menu" id="cssSizeMenu" data-css-menu="size" aria-hidden="true">
+                <button type="button" data-css-snippet="width">width</button>
+                <button type="button" data-css-snippet="height">height</button>
+                <button type="button" data-css-snippet="max-width">max-width</button>
+              </div>
+            </div>
+            <div class="css-command-group">
+              <button type="button" data-css-menu-trigger="spacing" aria-haspopup="true" aria-expanded="false">Espaçamento ▾</button>
               <div class="css-command-menu" id="cssSpacingMenu" data-css-menu="spacing" aria-hidden="true">
-                <button type="button" data-css-snippet="margin">Margin</button>
-                <button type="button" data-css-snippet="padding">Padding</button>
-                <button type="button" data-css-snippet="border">Borda</button>
+                <button type="button" data-css-snippet="margin">margin</button>
+                <button type="button" data-css-snippet="padding">padding</button>
+                <button type="button" data-css-snippet="gap">gap</button>
+              </div>
+            </div>
+            <div class="css-command-group">
+              <button type="button" data-css-menu-trigger="layout" aria-haspopup="true" aria-expanded="false">Layout ▾</button>
+              <div class="css-command-menu" id="cssLayoutMenu" data-css-menu="layout" aria-hidden="true">
+                <button type="button" data-css-snippet="display">display</button>
+                <button type="button" data-css-snippet="flex-direction">flex-direction</button>
+                <button type="button" data-css-snippet="justify-content">justify-content</button>
+                <button type="button" data-css-snippet="align-items">align-items</button>
+              </div>
+            </div>
+            <div class="css-command-group">
+              <button type="button" data-css-menu-trigger="positioning" aria-haspopup="true" aria-expanded="false">Posicionamento ▾</button>
+              <div class="css-command-menu" id="cssPositioningMenu" data-css-menu="positioning" aria-hidden="true">
+                <button type="button" data-css-snippet="position">position</button>
+                <button type="button" data-css-snippet="top">top</button>
+                <button type="button" data-css-snippet="left">left</button>
+                <button type="button" data-css-snippet="right">right</button>
+                <button type="button" data-css-snippet="bottom">bottom</button>
+                <button type="button" data-css-snippet="z-index">z-index</button>
+              </div>
+            </div>
+            <div class="css-command-group">
+              <button type="button" data-css-menu-trigger="border" aria-haspopup="true" aria-expanded="false">Bordas ▾</button>
+              <div class="css-command-menu" id="cssBorderMenu" data-css-menu="border" aria-hidden="true">
+                <button type="button" data-css-snippet="border">border</button>
+                <button type="button" data-css-snippet="border-radius">border-radius</button>
               </div>
             </div>
             <div class="css-command-group">
               <button type="button" data-css-menu-trigger="effects" aria-haspopup="true" aria-expanded="false">Efeitos ▾</button>
               <div class="css-command-menu" id="cssEffectsMenu" data-css-menu="effects" aria-hidden="true">
-                <button type="button" data-css-snippet="background">Fundo</button>
-                <button type="button" data-css-snippet="shadow">Sombra</button>
-                <button type="button" data-css-snippet="transition">Transição</button>
+                <button type="button" data-css-snippet="box-shadow">box-shadow</button>
+                <button type="button" data-css-snippet="cursor">cursor</button>
+                <button type="button" data-css-snippet="transition">transition</button>
               </div>
             </div>
           </div>
@@ -128,7 +203,81 @@
         <div class="editor-panel">
           <div class="panel-title">JavaScript
             <div class="panel-controls">
-              <button class="collapse-btn" title="Minimizar">▾</button>
+              <button type="button" class="collapse-btn" title="Mostrar ou ocultar comandos JavaScript" aria-controls="jsSnippetToolbar" aria-expanded="false">▾</button>
+              <button type="button" class="snippet-menu-btn" id="jsSnippetMenuBtn" aria-controls="jsSnippetToolbar" aria-expanded="false">JS</button>
+            </div>
+          </div>
+          <div class="snippet-toolbar" id="jsSnippetToolbar">
+            <div class="js-command-group">
+              <button type="button" data-js-menu-trigger="variables" aria-haspopup="true" aria-expanded="false">Variáveis ▾</button>
+              <div class="js-command-menu" data-js-menu="variables" aria-hidden="true">
+                <button type="button" data-js-snippet="const">const</button>
+                <button type="button" data-js-snippet="let">let</button>
+                <button type="button" data-js-snippet="var">var</button>
+              </div>
+            </div>
+            <div class="js-command-group">
+              <button type="button" data-js-menu-trigger="functions" aria-haspopup="true" aria-expanded="false">Funções ▾</button>
+              <div class="js-command-menu" data-js-menu="functions" aria-hidden="true">
+                <button type="button" data-js-snippet="function">function</button>
+                <button type="button" data-js-snippet="arrow-function">arrow function</button>
+                <button type="button" data-js-snippet="return">return</button>
+              </div>
+            </div>
+            <div class="js-command-group">
+              <button type="button" data-js-menu-trigger="conditions" aria-haspopup="true" aria-expanded="false">Condições ▾</button>
+              <div class="js-command-menu" data-js-menu="conditions" aria-hidden="true">
+                <button type="button" data-js-snippet="if">if / else</button>
+                <button type="button" data-js-snippet="switch">switch</button>
+              </div>
+            </div>
+            <div class="js-command-group">
+              <button type="button" data-js-menu-trigger="loops" aria-haspopup="true" aria-expanded="false">Laços ▾</button>
+              <div class="js-command-menu" data-js-menu="loops" aria-hidden="true">
+                <button type="button" data-js-snippet="for">for</button>
+                <button type="button" data-js-snippet="while">while</button>
+                <button type="button" data-js-snippet="for-each">forEach</button>
+              </div>
+            </div>
+            <div class="js-command-group">
+              <button type="button" data-js-menu-trigger="dom" aria-haspopup="true" aria-expanded="false">DOM ▾</button>
+              <div class="js-command-menu" data-js-menu="dom" aria-hidden="true">
+                <button type="button" data-js-snippet="query-selector">querySelector</button>
+                <button type="button" data-js-snippet="event-listener">addEventListener</button>
+                <button type="button" data-js-snippet="class-toggle">classList.toggle</button>
+              </div>
+            </div>
+            <div class="js-command-group">
+              <button type="button" data-js-menu-trigger="arrays" aria-haspopup="true" aria-expanded="false">Arrays ▾</button>
+              <div class="js-command-menu" data-js-menu="arrays" aria-hidden="true">
+                <button type="button" data-js-snippet="push">push</button>
+                <button type="button" data-js-snippet="map">map</button>
+                <button type="button" data-js-snippet="filter">filter</button>
+              </div>
+            </div>
+            <div class="js-command-group">
+              <button type="button" data-js-menu-trigger="objects" aria-haspopup="true" aria-expanded="false">Objetos ▾</button>
+              <div class="js-command-menu" data-js-menu="objects" aria-hidden="true">
+                <button type="button" data-js-snippet="object">objeto</button>
+                <button type="button" data-js-snippet="destructuring">destructuring</button>
+                <button type="button" data-js-snippet="json-stringify">JSON.stringify</button>
+              </div>
+            </div>
+            <div class="js-command-group">
+              <button type="button" data-js-menu-trigger="async" aria-haspopup="true" aria-expanded="false">Assíncrono ▾</button>
+              <div class="js-command-menu" data-js-menu="async" aria-hidden="true">
+                <button type="button" data-js-snippet="async-await">async / await</button>
+                <button type="button" data-js-snippet="fetch">fetch</button>
+                <button type="button" data-js-snippet="try-catch">try / catch</button>
+              </div>
+            </div>
+            <div class="js-command-group">
+              <button type="button" data-js-menu-trigger="output" aria-haspopup="true" aria-expanded="false">Saída ▾</button>
+              <div class="js-command-menu" data-js-menu="output" aria-hidden="true">
+                <button type="button" data-js-snippet="console-log">console.log</button>
+                <button type="button" data-js-snippet="console-error">console.error</button>
+                <button type="button" data-js-snippet="alert">alert</button>
+              </div>
             </div>
           </div>
           <div class="code-editor" data-language="javascript">

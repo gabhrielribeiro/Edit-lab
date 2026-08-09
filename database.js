@@ -152,6 +152,20 @@ async function findProjectByIdForOwner(projectId, ownerId) {
   return mapProject(result.rows[0]);
 }
 
+async function findProjectById(projectId) {
+  if (!pool) {
+    return jsonStore.projects.find((project) => project.id === projectId) || null;
+  }
+
+  const result = await query(
+    `SELECT id, owner_id, title, html, css, js, created_at, updated_at
+     FROM projects
+     WHERE id = $1`,
+    [projectId]
+  );
+  return mapProject(result.rows[0]);
+}
+
 async function createProject(project) {
   if (!pool) {
     jsonStore.projects.push(project);
@@ -262,6 +276,7 @@ module.exports = {
   closeDatabase,
   createProject,
   createUser,
+  findProjectById,
   findProjectByIdForOwner,
   findUserByEmail,
   findUserById,
