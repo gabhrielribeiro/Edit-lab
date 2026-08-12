@@ -1,5 +1,14 @@
 const form = document.getElementById('authForm');
 const message = document.getElementById('formMessage');
+const nextPath = new URLSearchParams(window.location.search).get('next');
+const safeNextPath = nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : null;
+
+document.querySelectorAll('.auth-switch a').forEach((link) => {
+  if (!safeNextPath) return;
+  const url = new URL(link.href);
+  url.searchParams.set('next', safeNextPath);
+  link.href = url.pathname + url.search;
+});
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -20,7 +29,7 @@ form.addEventListener('submit', async (event) => {
     if (!response.ok) throw new Error(data.error || 'Não foi possível continuar.');
     message.classList.add('success');
     message.textContent = 'Tudo certo! Abrindo seus projetos...';
-    window.location.assign('/dashboard');
+    window.location.assign(safeNextPath || '/dashboard');
   } catch (error) {
     message.classList.remove('success');
     message.textContent = error.message;

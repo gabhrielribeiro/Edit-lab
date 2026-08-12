@@ -5,6 +5,12 @@
       "name": "julio",
       "email": "ribeiro.vania@escola.pr.gov.br",
       "password": "c55aa951d2678fcf7255fcaf3bbac790:233f33e6c023f9c5f65f8fa3edcf199a94eaff27ad908c88f8f486f9c226cbed3f7e03eb714ce9876a26e31677401eb9ca322be38d838afd8bbb19b2ef7ec318"
+    },
+    {
+      "id": "2e654c34-7e64-4e05-8d0b-31a533aa48a1",
+      "name": "Kos",
+      "email": "gabhrielribeiro@gmail.com",
+      "password": "ec4a899bc3c5910575628bb6d84c3b85:ba5a858921c6a4ded0c8d43237f5898494ea1545b0a1f19c3429788353fb05f29ea1d446d593a9f59d0763ee781b8fb52920e68b888b89f31d439f2cd7aa4f61"
     }
   ],
   "projects": [
@@ -17,6 +23,26 @@
       "js": "",
       "createdAt": "2026-07-27T00:20:58.276Z",
       "updatedAt": "2026-08-09T06:57:27.208Z"
+    },
+    {
+      "id": "6b380a38-62cc-44b6-8640-9a75294f5d1f",
+      "ownerId": "610dac4f-a150-4b2d-80b0-b4d88d464024",
+      "title": "Cópia de meu portfolio",
+      "html": "<!DOCTYPE html>\n<html lang=\"pt-BR\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>teste</title>\n  </head>\n  <body>\n    <h1>Minha primeira página</h1>\n    <p> Essa é a minha primeira página </p>\n    <img src=\"https://redacao.rhpravoce.com.br/wp-content/uploads/2024/09/ataque-hacker.jpg\" alt=\"\" width=\"500\">\n    <button type=\"submit\" onclick=\"mudarCor()\" >Enviar</button>\n  </body>\n</html>",
+      "css": "body{\n  background-color: black;\n  color: red;\n  text-align: center;\n  font-family: Arial, sans-serif;\n  \n  \n  \n}",
+      "js": "// Exemplos: color, backgroundColor, fontSize, display\ndocument.body.style.color = \"black\";\n",
+      "createdAt": "2026-08-09T18:07:42.967Z",
+      "updatedAt": "2026-08-09T19:55:06.707Z"
+    },
+    {
+      "id": "3a232375-951b-428e-9862-2d9b20261b75",
+      "ownerId": "2e654c34-7e64-4e05-8d0b-31a533aa48a1",
+      "title": "Cópia de meu portfolio",
+      "html": "<!DOCTYPE html>\n<html lang=\"pt-BR\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>teste</title>\n  </head>\n  <body>\n    <h1>Minha primeira página</h1>\n    <p> Essa é a minha primeira página </p>\n    <img src=\"https://redacao.rhpravoce.com.br/wp-content/uploads/2024/09/ataque-hacker.jpg\" alt=\"\" width=\"500\">\n  </body>\n</html>",
+      "css": "body{\n  background-color: black;\n  color: red;\n  text-align: center;\n  font-family: Arial, sans-serif;\n  \n  \n  \n}",
+      "js": "",
+      "createdAt": "2026-08-09T18:09:16.422Z",
+      "updatedAt": "2026-08-09T18:09:16.422Z"
     }
   ]
 }

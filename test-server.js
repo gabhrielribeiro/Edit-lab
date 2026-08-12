@@ -65,3 +65,112 @@ test('cadastro, criação e salvamento de projeto funcionam', async () => {
   assert.match(publishedPage.text, /h1 \{ color: purple; \}/);
   assert.match(publishedPage.text, /console\.log\("ok"\)/);
 });
+
+test('uma cópia é criada para outro usuário sem alterar o projeto original', async () => {
+  const owner = request.agent(app);
+  const copier = request.agent(app);
+
+  await owner
+    .post('/api/auth/register')
+    .send({ name: 'Bruno Souza', email: 'bruno@example.com', password: 'senha-segura' })
+    .expect(201);
+
+  const source = await owner.post('/api/projects').send({ title: 'Página original' }).expect(201);
+  const sourceId = source.body.project.id;
+  const originalContent = {
+    html: '<main><h1>Original</h1></main>',
+    css: 'main { color: teal; }',
+    js: 'console.log("original")'
+  };
+  await owner.put(`/api/projects/${sourceId}`).send(originalContent).expect(200);
+
+  await copier
+    .post('/api/auth/register')
+    .send({ name: 'Carla Lima', email: 'carla@example.com', password: 'senha-segura' })
+    .expect(201);
+
+  const copied = await copier.post(`/api/projects/${sourceId}/copy`).expect(201);
+  const copiedProject = copied.body.project;
+  assert.notEqual(copiedProject.id, sourceId);
+  assert.equal(copiedProject.title, 'Cópia de Página original');
+  assert.equal(copiedProject.html, originalContent.html);
+  assert.equal(copiedProject.css, originalContent.css);
+  assert.equal(copiedProject.js, originalContent.js);
+
+  await copier.put(`/api/projects/${copiedProject.id}`).send({ html: '<h1>Cópia editada</h1>' }).expect(200);
+  const original = await owner.get(`/api/projects/${sourceId}`).expect(200);
+  assert.deepEqual(
+    { html: original.body.project.html, css: original.body.project.css, js: original.body.project.js },
+    originalContent
+  );
+
+  const publishedPage = await request(app).get(`/pagina/${sourceId}`).expect(200);
+  assert.match(publishedPage.text, new RegExp(`/remix/${sourceId}`));
+  assert.match(publishedPage.text, /Fazer uma cópia/);
+
+  const remixForVisitor = await request(app).get(`/remix/${sourceId}`);
+  assert.equal(remixForVisitor.status, 302);
+  assert.equal(remixForVisitor.headers.location, `/login?next=${encodeURIComponent(`/remix/${sourceId}`)}`);
+
+  const remixForCopier = await copier.get(`/remix/${sourceId}`);
+  assert.equal(remixForCopier.status, 200);
+  assert.match(remixForCopier.text, /EDITO CAB/);
+});
+
+test('fazer uma cópia exige autenticação', async () => {
+  const response = await request(app).post('/api/projects/projeto-inexistente/copy');
+  assert.equal(response.status, 401);
+});
+
+test('link de colaboração dá acesso ao mesmo projeto para outra conta', async () => {
+  const owner = request.agent(app);
+  const collaborator = request.agent(app);
+  const outsider = request.agent(app);
+
+  await owner
+    .post('/api/auth/register')
+    .send({ name: 'Diego Alves', email: 'diego@example.com', password: 'senha-segura' })
+    .expect(201);
+
+  const created = await owner.post('/api/projects').send({ title: 'Projeto em conjunto' }).expect(201);
+  const projectId = created.body.project.id;
+  const linkResponse = await owner.post(`/api/projects/${projectId}/collaboration-link`).expect(200);
+  const collaborationPath = linkResponse.body.path;
+  assert.match(collaborationPath, /^\/colaborar\/[a-f0-9]{48}$/);
+
+  const visitor = await request(app).get(collaborationPath);
+  assert.equal(visitor.status, 302);
+  assert.equal(visitor.headers.location, `/login?next=${encodeURIComponent(collaborationPath)}`);
+
+  await collaborator
+    .post('/api/auth/register')
+    .send({ name: 'Elisa Rocha', email: 'elisa@example.com', password: 'senha-segura' })
+    .expect(201);
+
+  const accepted = await collaborator.get(collaborationPath);
+  assert.equal(accepted.status, 302);
+  assert.equal(accepted.headers.location, `/p/${projectId}`);
+
+  await collaborator.get(`/p/${projectId}`).expect(200);
+  const sharedProject = await collaborator.get(`/api/projects/${projectId}`).expect(200);
+  assert.equal(sharedProject.body.project.access, 'collaborator');
+
+  await collaborator
+    .put(`/api/projects/${projectId}`)
+    .send({ html: '<h1>Editado em conjunto</h1>' })
+    .expect(200);
+  const ownerProject = await owner.get(`/api/projects/${projectId}`).expect(200);
+  assert.equal(ownerProject.body.project.html, '<h1>Editado em conjunto</h1>');
+
+  const collaboratorProjects = await collaborator.get('/api/projects').expect(200);
+  assert.equal(collaboratorProjects.body.projects.some((project) => project.id === projectId), true);
+
+  await outsider
+    .post('/api/auth/register')
+    .send({ name: 'Fábio Costa', email: 'fabio@example.com', password: 'senha-segura' })
+    .expect(201);
+  await outsider.get(`/api/projects/${projectId}`).expect(404);
+  const blockedEditor = await outsider.get(`/p/${projectId}`);
+  assert.equal(blockedEditor.status, 302);
+  assert.equal(blockedEditor.headers.location, '/dashboard');
+});

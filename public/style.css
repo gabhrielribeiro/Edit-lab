@@ -120,7 +120,7 @@ button {
   top: calc(100% + 8px);
   right: 0;
   display: none;
-  min-width: 156px;
+  min-width: 230px;
   padding: 6px;
   background: #0b1220;
   border: 1px solid #334155;
@@ -144,6 +144,12 @@ button {
 
 .share-menu button:hover {
   background: rgba(255, 255, 255, .06);
+}
+
+.share-menu-divider {
+  height: 1px;
+  margin: 3px 4px;
+  background: #334155;
 }
 
 .panel-grid {

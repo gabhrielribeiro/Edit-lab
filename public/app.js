@@ -1,8 +1,9 @@
 const params = new URLSearchParams(window.location.search);
-const projectMatch = window.location.pathname.match(/^\/p\/([^/]+)$/);
-const projectId = projectMatch ? projectMatch[1] : params.get('project');
+const projectMatch = window.location.pathname.match(/^\/(p|remix)\/([^/]+)$/);
+const isRemixProject = projectMatch?.[1] === 'remix';
+const projectId = projectMatch ? projectMatch[2] : params.get('project');
 const roomId = projectId ? `project-${projectId}` : (params.get('room') || Math.random().toString(36).slice(2, 8));
-const name = params.get('name') || `Visitante-${Math.floor(Math.random() * 900 + 100)}`;
+let memberName = params.get('name') || `Visitante-${Math.floor(Math.random() * 900 + 100)}`;
 
 const socket = io();
 const htmlEditor = document.getElementById('htmlEditor');
@@ -12,9 +13,11 @@ const previewFrame = document.getElementById('previewFrame');
 const usersList = document.getElementById('usersList');
 const statusBox = document.getElementById('statusBox');
 const copyLinkBtn = document.getElementById('copyLinkBtn');
+const copyCollaborationLinkBtn = document.getElementById('copyCollaborationLinkBtn');
 const shareMenuBtn = document.getElementById('shareMenuBtn');
 const shareMenu = document.getElementById('shareMenu');
 const viewProjectBtn = document.getElementById('viewProjectBtn');
+const duplicateProjectBtn = document.getElementById('duplicateProjectBtn');
 const downloadBtn = document.getElementById('downloadBtn');
 const saveProjectBtn = document.getElementById('saveProjectBtn');
 const projectTitleInput = document.getElementById('projectTitleInput');
@@ -26,6 +29,7 @@ let projectLoaded = !projectId;
 let projectSaveInProgress = false;
 let projectHasUnsavedChanges = false;
 let projectEditRevision = 0;
+let currentUserLoaded = false;
 
 const syntaxEditors = [htmlEditor, cssEditor, jsEditor]
   .map((editor) => {
@@ -399,14 +403,11 @@ function insertIndentedNewline(editor) {
 
 function joinRoom() {
   if (!projectId) {
-    const url = `${window.location.origin}${window.location.pathname}?room=${roomId}&name=${encodeURIComponent(name)}`;
+    const url = `${window.location.origin}${window.location.pathname}?room=${roomId}&name=${encodeURIComponent(memberName)}`;
     window.history.replaceState({}, '', url);
   }
-  statusBox.textContent = projectId ? 'Projeto conectado e salvo na sua conta' : `Conectado como ${name} na sala ${roomId}`;
-  socket.emit('join-room', { roomId, name });
-  if (projectId) {
-    socket.emit('code-update', { roomId, html: htmlEditor.value, css: cssEditor.value, js: jsEditor.value });
-  }
+  statusBox.textContent = projectId ? 'Projeto conectado e salvo na sua conta' : `Conectado como ${memberName} na sala ${roomId}`;
+  socket.emit('join-room', { roomId, name: memberName });
 }
 
 function insertHtmlSnippet(editor, type) {
@@ -592,6 +593,23 @@ function insertJavaScriptSnippet(editor, type) {
     'query-selector': "const elemento = document.querySelector('.elemento');",
     'event-listener': `elemento.addEventListener('click', () => {\n  ${cursorMarker}\n});`,
     'class-toggle': "elemento.classList.toggle('ativo');",
+    'arithmetic': `// Exemplos: +, -, *, /, %
+let resultado = 10 + 5;`,
+
+'assignment': `// Exemplos: =, +=, -=, *=, /=
+let numero = 10;
+numero += 5;`,
+
+'comparison': `// Exemplos: ===, !==, >, <, >=, <=
+let resultado = 10 > 5;`,
+
+'logical': `// Exemplos: &&, ||, !
+let resultado = true && false;`,
+
+'ternary': `// Exemplo: condição ? valor1 : valor2
+let resultado = idade >= 18 ? "Maior" : "Menor";`,
+    'body-style': `// Exemplos: color, backgroundColor, fontSize, display
+document.body.style.color = "black";`,
     push: 'itens.push(valor);',
     map: `const resultado = itens.map((item) => {\n  return item;\n});`,
     filter: `const resultado = itens.filter((item) => {\n  return condicao;\n});`,
@@ -718,6 +736,29 @@ shareMenuBtn?.addEventListener('click', () => {
   setShareMenuOpen(!shareMenu.classList.contains('open'));
 });
 
+copyCollaborationLinkBtn?.addEventListener('click', async () => {
+  if (!projectId) {
+    statusBox.textContent = 'Salve o projeto para criar um link de colaboração.';
+    setShareMenuOpen(false);
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/collaboration-link`, {
+      method: 'POST'
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Não foi possível criar o link de colaboração.');
+
+    await copyText(`${window.location.origin}${data.path}`);
+    statusBox.textContent = 'Link de colaboração copiado! A outra pessoa poderá entrar e editar este projeto.';
+  } catch (error) {
+    statusBox.textContent = error.message;
+  } finally {
+    setShareMenuOpen(false);
+  }
+});
+
 copyLinkBtn?.addEventListener('click', async () => {
   const pageUrl = getPublishedProjectUrl();
   const link = pageUrl || `${window.location.origin}${window.location.pathname}?room=${roomId}&name=${encodeURIComponent(name)}`;
@@ -748,6 +789,41 @@ viewProjectBtn?.addEventListener('click', () => {
   window.open(pageUrl, '_blank', 'noopener');
   setShareMenuOpen(false);
 });
+
+async function duplicateProject() {
+  if (!projectId || projectSaveInProgress) return;
+  if (!isRemixProject && projectHasUnsavedChanges) {
+    statusBox.textContent = 'Salve as alterações antes de criar uma cópia.';
+    setShareMenuOpen(false);
+    return;
+  }
+
+  duplicateProjectBtn && (duplicateProjectBtn.disabled = true);
+  setSaveStatus('Criando cópia...', 'saving');
+  try {
+    const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/copy`, {
+      method: 'POST'
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status === 401) {
+        window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
+      throw new Error(data.error || 'Não foi possível criar a cópia.');
+    }
+
+    window.location.assign(`/p/${data.project.id}`);
+  } catch (error) {
+    setSaveStatus('Erro ao criar cópia', 'error');
+    statusBox.textContent = error.message;
+    duplicateProjectBtn && (duplicateProjectBtn.disabled = false);
+  } finally {
+    setShareMenuOpen(false);
+  }
+}
+
+duplicateProjectBtn?.addEventListener('click', duplicateProject);
 
 document.addEventListener('click', (event) => {
   if (event.target.closest('.share-menu-group')) return;
@@ -929,7 +1005,7 @@ snippetButtons.forEach((button) => {
 });
 
 socket.on('connect', () => {
-  if (projectLoaded) joinRoom();
+  if (projectLoaded && currentUserLoaded) joinRoom();
 });
 
 // Panel collapse & focus behavior (robust init after DOM ready + delegation)
@@ -1375,11 +1451,17 @@ socket.on('code-update', (state) => {
   }
 });
 
-socket.on('user-joined', ({ name: joinedName }) => {
+socket.on('room-error', ({ error }) => {
+  statusBox.textContent = error || 'Não foi possível entrar na sala de colaboração.';
+});
+
+socket.on('user-joined', ({ name: joinedName, users }) => {
+  if (Array.isArray(users)) renderUsers(users);
   statusBox.textContent = `${joinedName} entrou na sala`;
 });
 
-socket.on('user-left', ({ name: leftName }) => {
+socket.on('user-left', ({ name: leftName, users }) => {
+  if (Array.isArray(users)) renderUsers(users);
   statusBox.textContent = `${leftName} saiu da sala`;
 });
 
@@ -1476,8 +1558,26 @@ async function loadProject() {
   }
 }
 
-window.addEventListener('load', () => {
+async function loadCurrentUserName() {
+  try {
+    const response = await fetch('/api/auth/me');
+    const data = await response.json();
+    if (data.user?.name) memberName = data.user.name;
+  } catch {
+    // Em links antigos sem sessão, mantém o nome temporário de visitante.
+  } finally {
+    currentUserLoaded = true;
+    if (projectLoaded && socket.connected) joinRoom();
+  }
+}
+
+window.addEventListener('load', async () => {
   updateAllSyntaxHighlights();
   updatePreview();
+  await loadCurrentUserName();
+  if (isRemixProject) {
+    duplicateProject();
+    return;
+  }
   loadProject();
 });

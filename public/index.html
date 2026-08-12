@@ -20,10 +20,13 @@
           <span class="save-state" id="saveStatus">Salvo</span>
           <button id="downloadBtn">Baixar página</button>
           <div class="share-menu-group">
-            <button type="button" id="shareMenuBtn" aria-controls="shareMenu" aria-expanded="false">Copiar link ▾</button>
+            <button type="button" id="shareMenuBtn" aria-controls="shareMenu" aria-expanded="false">Compartilhar ▾</button>
             <div class="share-menu" id="shareMenu" aria-hidden="true">
-              <button type="button" id="copyLinkBtn">Copiar link</button>
+              <button type="button" id="copyCollaborationLinkBtn">Copiar link de colaboração</button>
+              <button type="button" id="copyLinkBtn">Copiar link da página</button>
               <button type="button" id="viewProjectBtn">Ver página</button>
+              <div class="share-menu-divider" role="separator"></div>
+              <button type="button" id="duplicateProjectBtn">Fazer uma cópia</button>
             </div>
           </div>
         </div>
@@ -240,11 +243,37 @@
               </div>
             </div>
             <div class="js-command-group">
+            <button type="button" data-js-menu-trigger="operators" aria-haspopup="true"  aria-expanded="false" > Operadores ▾</button>
+            <div class="js-command-menu" data-js-menu="operators"aria-hidden="true" >
+            <button type="button" data-js-snippet="arithmetic">
+            Aritméticos
+            </button>
+
+            <button type="button" data-js-snippet="assignment">
+             Atribuição
+          </button>
+
+         <button type="button" data-js-snippet="comparison">
+          Comparação
+        </button>
+
+        <button type="button" data-js-snippet="logical">
+        Lógicos
+        </button>
+
+        <button type="button" data-js-snippet="ternary">
+         Ternário
+        </button>
+  </div>
+</div>
+            <div class="js-command-group">
               <button type="button" data-js-menu-trigger="dom" aria-haspopup="true" aria-expanded="false">DOM ▾</button>
               <div class="js-command-menu" data-js-menu="dom" aria-hidden="true">
                 <button type="button" data-js-snippet="query-selector">querySelector</button>
                 <button type="button" data-js-snippet="event-listener">addEventListener</button>
                 <button type="button" data-js-snippet="class-toggle">classList.toggle</button>
+               <button type="button" data-js-snippet="body-style">document.body.style</button>
+                
               </div>
             </div>
             <div class="js-command-group">

@@ -98,6 +98,7 @@ function requirePageAuth(request, response, next) {
         response.redirect('/login');
         return;
       }
+      request.user = user;
       next();
     })
     .catch(next);
@@ -111,7 +112,8 @@ function projectPayload(project) {
     css: project.css,
     js: project.js,
     createdAt: project.createdAt,
-    updatedAt: project.updatedAt
+    updatedAt: project.updatedAt,
+    ...(project.access ? { access: project.access } : {})
   };
 }
 
@@ -120,10 +122,28 @@ function makeProject(ownerId, title = 'Untitled') {
   return {
     id: crypto.randomUUID(),
     ownerId,
+    shareToken: crypto.randomBytes(24).toString('hex'),
     title,
     html: '<main class="welcome-card">\n  <h1>Meu projeto</h1>\n  <p>Comece a criar algo incrível.</p>\n</main>',
     css: 'body {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n  font-family: Arial, sans-serif;\n  background: #eef2ff;\n}\n\n.welcome-card {\n  padding: 2rem;\n  border-radius: 1rem;\n  background: white;\n  box-shadow: 0 12px 30px rgba(15, 23, 42, .16);\n}',
     js: '',
+    createdAt: now,
+    updatedAt: now
+  };
+}
+
+function makeProjectCopy(ownerId, sourceProject) {
+  const now = new Date().toISOString();
+  const sourceTitle = String(sourceProject.title || 'Untitled').trim() || 'Untitled';
+
+  return {
+    id: crypto.randomUUID(),
+    ownerId,
+    shareToken: crypto.randomBytes(24).toString('hex'),
+    title: `Cópia de ${sourceTitle}`.slice(0, 80),
+    html: sourceProject.html,
+    css: sourceProject.css,
+    js: sourceProject.js,
     createdAt: now,
     updatedAt: now
   };
@@ -142,6 +162,23 @@ function buildPublishedProjectPage(project) {
   const html = String(project.html || '');
   const css = String(project.css || '');
   const js = String(project.js || '').replace(/<\/script>/gi, '<\\/script>');
+  const remixControl = `<a class="edito-cab-remix-link" href="/remix/${encodeURIComponent(project.id)}">Fazer uma cópia</a>
+<style>
+  .edito-cab-remix-link {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 2147483647;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #fff;
+    font: 600 14px/1.2 Arial, sans-serif;
+    text-decoration: none;
+    box-shadow: 0 8px 24px rgba(2, 6, 23, .35);
+  }
+  .edito-cab-remix-link:hover { background: #1d4ed8; }
+</style>`;
   const hasFullStructure = /<!doctype html>/i.test(html) || /<html[\s>]/i.test(html);
   const hasStyleTag = /<style[\s>]/i.test(html);
   const hasCssLinkTag = /<link[^>]+rel=["']stylesheet["'][^>]*>/i.test(html);
@@ -162,7 +199,9 @@ function buildPublishedProjectPage(project) {
         : `${output}\n<script>${js}<\/script>`;
     }
 
-    return output;
+    return /<\/body>/i.test(output)
+      ? output.replace(/<\/body>/i, `${remixControl}\n</body>`)
+      : `${output}\n${remixControl}`;
   }
 
   return `<!doctype html>
@@ -176,6 +215,7 @@ function buildPublishedProjectPage(project) {
   <body>
     ${html}
     ${js ? `<script>${js}<\/script>` : ''}
+    ${remixControl}
   </body>
 </html>`;
 }
@@ -244,7 +284,7 @@ app.post('/api/auth/logout', (request, response) => {
 });
 
 app.get('/api/projects', requireAuth, asyncRoute(async (request, response) => {
-  const projects = (await database.listProjectsByOwner(request.user.id)).map(projectPayload);
+  const projects = (await database.listProjectsForUser(request.user.id)).map(projectPayload);
   response.json({ projects });
 }));
 
@@ -254,14 +294,33 @@ app.post('/api/projects', requireAuth, asyncRoute(async (request, response) => {
   response.status(201).json({ project: projectPayload(project) });
 }));
 
+app.post('/api/projects/:projectId/copy', requireAuth, asyncRoute(async (request, response) => {
+  const sourceProject = await database.findProjectById(request.params.projectId);
+  if (!sourceProject) return response.status(404).json({ error: 'Projeto não encontrado.' });
+
+  const copiedProject = await database.createProject(makeProjectCopy(request.user.id, sourceProject));
+  response.status(201).json({ project: projectPayload(copiedProject) });
+}));
+
+app.post('/api/projects/:projectId/collaboration-link', requireAuth, asyncRoute(async (request, response) => {
+  const project = await database.ensureProjectShareToken(
+    request.params.projectId,
+    request.user.id,
+    crypto.randomBytes(24).toString('hex')
+  );
+  if (!project) return response.status(404).json({ error: 'Projeto não encontrado.' });
+
+  response.json({ path: `/colaborar/${project.shareToken}` });
+}));
+
 app.get('/api/projects/:projectId', requireAuth, asyncRoute(async (request, response) => {
-  const project = await database.findProjectByIdForOwner(request.params.projectId, request.user.id);
+  const project = await database.findProjectByIdForUser(request.params.projectId, request.user.id);
   if (!project) return response.status(404).json({ error: 'Projeto não encontrado.' });
   response.json({ project: projectPayload(project) });
 }));
 
 app.put('/api/projects/:projectId', requireAuth, asyncRoute(async (request, response) => {
-  const project = await database.findProjectByIdForOwner(request.params.projectId, request.user.id);
+  const project = await database.findProjectByIdForUser(request.params.projectId, request.user.id);
   if (!project) return response.status(404).json({ error: 'Projeto não encontrado.' });
 
   const fields = ['html', 'css', 'js'];
@@ -308,9 +367,36 @@ app.get('/pagina/:projectId', asyncRoute(async (request, response) => {
   response.type('html').send(buildPublishedProjectPage(project));
 }));
 
-app.get('/p/:projectId', requirePageAuth, (request, response) => {
+app.get('/remix/:projectId', asyncRoute(async (request, response) => {
+  const project = await database.findProjectById(request.params.projectId);
+  if (!project) return response.status(404).send('Projeto não encontrado.');
+
+  const user = await getSignedInUser(request);
+  if (!user) {
+    return response.redirect(`/login?next=${encodeURIComponent(request.originalUrl)}`);
+  }
+
   response.sendFile(path.join(publicDir, 'index.html'));
-});
+}));
+
+app.get('/colaborar/:shareToken', asyncRoute(async (request, response) => {
+  const project = await database.findProjectByShareToken(request.params.shareToken);
+  if (!project) return response.status(404).send('Link de colaboração não encontrado.');
+
+  const user = await getSignedInUser(request);
+  if (!user) {
+    return response.redirect(`/login?next=${encodeURIComponent(request.originalUrl)}`);
+  }
+
+  await database.addProjectCollaborator(project.id, user.id);
+  response.redirect(`/p/${project.id}`);
+}));
+
+app.get('/p/:projectId', requirePageAuth, asyncRoute(async (request, response) => {
+  const project = await database.findProjectByIdForUser(request.params.projectId, request.user.id);
+  if (!project) return response.redirect('/dashboard');
+  response.sendFile(path.join(publicDir, 'index.html'));
+}));
 
 app.use(express.static(publicDir, { index: false }));
 
@@ -328,16 +414,40 @@ app.use((error, request, response, next) => {
 });
 
 io.on('connection', (socket) => {
-  socket.on('join-room', ({ roomId, name }) => {
+  socket.on('join-room', async ({ roomId, name } = {}) => {
+    if (typeof roomId !== 'string' || !roomId) return;
+
+    const signedInUser = await getSignedInUser({ headers: socket.handshake.headers });
+    let memberName = String(signedInUser?.name || name || 'Visitante').slice(0, 40);
+    let roomState = rooms.get(roomId);
+
+    if (roomId.startsWith('project-')) {
+      const projectId = roomId.slice('project-'.length);
+      const project = signedInUser && await database.findProjectByIdForUser(projectId, signedInUser.id);
+
+      if (!project) {
+        socket.emit('room-error', { error: 'Você não tem acesso a esta colaboração.' });
+        return;
+      }
+
+      memberName = signedInUser.name;
+      roomState = roomState || {
+        html: project.html,
+        css: project.css,
+        js: project.js,
+        users: []
+      };
+    } else {
+      roomState = roomState || { html: '', css: '', js: '', users: [] };
+    }
+
     socket.join(roomId);
     socket.data.roomId = roomId;
-    socket.data.name = name || 'Visitante';
-
-    const roomState = rooms.get(roomId) || { html: '', css: '', js: '', users: [] };
+    socket.data.name = memberName;
     rooms.set(roomId, roomState);
 
-    if (!roomState.users.includes(socket.data.name)) {
-      roomState.users.push(socket.data.name);
+    if (!roomState.users.includes(memberName)) {
+      roomState.users.push(memberName);
     }
 
     socket.emit('room-state', {
@@ -346,11 +456,19 @@ io.on('connection', (socket) => {
       users: roomState.users
     });
 
-    socket.to(roomId).emit('user-joined', { name: socket.data.name });
+    socket.to(roomId).emit('user-joined', { name: memberName, users: roomState.users });
   });
 
-  socket.on('code-update', ({ roomId, html, css, js }) => {
-    const roomState = rooms.get(roomId) || { html: '', css: '', js: '', users: [] };
+  socket.on('code-update', ({ roomId, html, css, js } = {}) => {
+    if (
+      roomId !== socket.data.roomId ||
+      !rooms.has(roomId) ||
+      typeof html !== 'string' ||
+      typeof css !== 'string' ||
+      typeof js !== 'string'
+    ) return;
+
+    const roomState = rooms.get(roomId);
     roomState.html = html;
     roomState.css = css;
     roomState.js = js;
@@ -369,7 +487,7 @@ io.on('connection', (socket) => {
 
     roomState.users = roomState.users.filter((user) => user !== name);
     if (roomState.users.length === 0) rooms.delete(roomId);
-    else io.to(roomId).emit('user-left', { name });
+    else io.to(roomId).emit('user-left', { name, users: roomState.users });
   });
 });
 
