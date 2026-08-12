@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const request = require('supertest');
@@ -9,6 +10,7 @@ process.env.DATA_FILE = testDataFile;
 fs.rmSync(testDataFile, { force: true });
 
 const { app } = require('./server');
+const database = require('./database');
 
 test.after(() => {
   fs.rmSync(testDataFile, { force: true });
@@ -120,6 +122,65 @@ test('uma cópia é criada para outro usuário sem alterar o projeto original', 
 test('fazer uma cópia exige autenticação', async () => {
   const response = await request(app).post('/api/projects/projeto-inexistente/copy');
   assert.equal(response.status, 401);
+});
+
+test('recuperação de senha aceita apenas token válido e o invalida após uso', async () => {
+  const email = 'recuperar@example.com';
+  const oldPassword = 'senha-antiga';
+  const newPassword = 'senha-nova';
+  const registration = await request(app)
+    .post('/api/auth/register')
+    .send({ name: 'Gabriela Melo', email, password: oldPassword })
+    .expect(201);
+
+  const loginPage = await request(app).get('/login').expect(200);
+  assert.match(loginPage.text, /Esqueci minha senha/);
+
+  const genericMessage = 'Se houver uma conta com este e-mail, enviaremos um link de recuperação.';
+  const knownRequest = await request(app)
+    .post('/api/auth/password-reset/request')
+    .send({ email })
+    .expect(200);
+  const unknownRequest = await request(app)
+    .post('/api/auth/password-reset/request')
+    .send({ email: 'naoexiste@example.com' })
+    .expect(200);
+  assert.equal(knownRequest.body.message, genericMessage);
+  assert.equal(unknownRequest.body.message, genericMessage);
+
+  const token = crypto.randomBytes(32).toString('base64url');
+  await database.createPasswordResetToken({
+    id: crypto.randomUUID(),
+    userId: registration.body.user.id,
+    tokenHash: crypto.createHash('sha256').update(token).digest('hex'),
+    expiresAt: new Date(Date.now() + 60_000).toISOString()
+  });
+
+  await request(app).get('/esqueci-minha-senha').expect(200);
+  await request(app).get(`/redefinir-senha/${token}`).expect(200);
+  await request(app).get(`/api/auth/password-reset/${token}`).expect(200);
+
+  await request(app)
+    .post(`/api/auth/password-reset/${token}`)
+    .send({ password: newPassword })
+    .expect(200);
+  await request(app).get(`/api/auth/password-reset/${token}`).expect(400);
+  await request(app)
+    .post(`/api/auth/password-reset/${token}`)
+    .send({ password: 'outra-senha' })
+    .expect(400);
+
+  await request(app).post('/api/auth/login').send({ email, password: oldPassword }).expect(401);
+  await request(app).post('/api/auth/login').send({ email, password: newPassword }).expect(200);
+
+  const expiredToken = crypto.randomBytes(32).toString('base64url');
+  await database.createPasswordResetToken({
+    id: crypto.randomUUID(),
+    userId: registration.body.user.id,
+    tokenHash: crypto.createHash('sha256').update(expiredToken).digest('hex'),
+    expiresAt: new Date(Date.now() - 60_000).toISOString()
+  });
+  await request(app).get(`/api/auth/password-reset/${expiredToken}`).expect(400);
 });
 
 test('link de colaboração dá acesso ao mesmo projeto para outra conta', async () => {

@@ -28,10 +28,11 @@ function readJsonStore() {
     const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
     return {
       users: Array.isArray(data.users) ? data.users : [],
-      projects: Array.isArray(data.projects) ? data.projects : []
+      projects: Array.isArray(data.projects) ? data.projects : [],
+      passwordResetTokens: Array.isArray(data.passwordResetTokens) ? data.passwordResetTokens : []
     };
   } catch {
-    return { users: [], projects: [] };
+    return { users: [], projects: [], passwordResetTokens: [] };
   }
 }
 
@@ -70,6 +71,18 @@ function mapUser(row) {
     name: row.name,
     email: row.email,
     password: row.password_hash
+  };
+}
+
+function mapPasswordResetToken(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    userId: row.user_id,
+    tokenHash: row.token_hash,
+    expiresAt: toIsoString(row.expires_at),
+    usedAt: toIsoString(row.used_at),
+    createdAt: toIsoString(row.created_at)
   };
 }
 
@@ -121,6 +134,114 @@ async function createUser(user) {
     [user.id, user.name, user.email, user.password]
   );
   return mapUser(result.rows[0]);
+}
+
+function isUsablePasswordResetToken(token, now = Date.now()) {
+  return !token.usedAt && new Date(token.expiresAt).getTime() > now;
+}
+
+async function createPasswordResetToken(token) {
+  if (!pool) {
+    const now = new Date().toISOString();
+    jsonStore.passwordResetTokens.forEach((item) => {
+      if (item.userId === token.userId && !item.usedAt) item.usedAt = now;
+    });
+    jsonStore.passwordResetTokens.push(token);
+    saveJsonStore();
+    return token;
+  }
+
+  await query(
+    `UPDATE password_reset_tokens
+     SET used_at = CURRENT_TIMESTAMP
+     WHERE user_id = $1 AND used_at IS NULL`,
+    [token.userId]
+  );
+  const result = await query(
+    `INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, user_id, token_hash, expires_at, used_at, created_at`,
+    [token.id, token.userId, token.tokenHash, token.expiresAt]
+  );
+  return mapPasswordResetToken(result.rows[0]);
+}
+
+async function findValidPasswordResetToken(tokenHash) {
+  if (!pool) {
+    return jsonStore.passwordResetTokens.find((token) => (
+      token.tokenHash === tokenHash && isUsablePasswordResetToken(token)
+    )) || null;
+  }
+
+  const result = await query(
+    `SELECT id, user_id, token_hash, expires_at, used_at, created_at
+     FROM password_reset_tokens
+     WHERE token_hash = $1 AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP`,
+    [tokenHash]
+  );
+  return mapPasswordResetToken(result.rows[0]);
+}
+
+async function resetPasswordWithToken(tokenHash, passwordHash) {
+  if (!pool) {
+    const token = await findValidPasswordResetToken(tokenHash);
+    if (!token) return null;
+
+    const user = jsonStore.users.find((item) => item.id === token.userId);
+    if (!user) return null;
+
+    const now = new Date().toISOString();
+    user.password = passwordHash;
+    jsonStore.passwordResetTokens.forEach((item) => {
+      if (item.userId === token.userId && !item.usedAt) item.usedAt = now;
+    });
+    saveJsonStore();
+    return user;
+  }
+
+  await initializeDatabase();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const tokenResult = await client.query(
+      `UPDATE password_reset_tokens
+       SET used_at = CURRENT_TIMESTAMP
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+       RETURNING user_id`,
+      [tokenHash]
+    );
+    const token = tokenResult.rows[0];
+    if (!token) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    const userResult = await client.query(
+      `UPDATE users
+       SET password_hash = $2
+       WHERE id = $1
+       RETURNING id, name, email, password_hash`,
+      [token.user_id, passwordHash]
+    );
+    if (!userResult.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    await client.query(
+      `UPDATE password_reset_tokens
+       SET used_at = CURRENT_TIMESTAMP
+       WHERE user_id = $1 AND used_at IS NULL`,
+      [token.user_id]
+    );
+    await client.query('COMMIT');
+    return mapUser(userResult.rows[0]);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function listProjectsByOwner(ownerId) {
@@ -400,11 +521,13 @@ module.exports = {
   addProjectCollaborator,
   closeDatabase,
   createProject,
+  createPasswordResetToken,
   createUser,
   findProjectById,
   findProjectByIdForOwner,
   findProjectByIdForUser,
   findProjectByShareToken,
+  findValidPasswordResetToken,
   findUserByEmail,
   findUserById,
   importJsonStore,
@@ -412,6 +535,7 @@ module.exports = {
   isPostgresEnabled,
   listProjectsByOwner,
   listProjectsForUser,
+  resetPasswordWithToken,
   ensureProjectShareToken,
   updateProject
 };

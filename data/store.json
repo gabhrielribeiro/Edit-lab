@@ -4,7 +4,7 @@
       "id": "610dac4f-a150-4b2d-80b0-b4d88d464024",
       "name": "julio",
       "email": "ribeiro.vania@escola.pr.gov.br",
-      "password": "c55aa951d2678fcf7255fcaf3bbac790:233f33e6c023f9c5f65f8fa3edcf199a94eaff27ad908c88f8f486f9c226cbed3f7e03eb714ce9876a26e31677401eb9ca322be38d838afd8bbb19b2ef7ec318"
+      "password": "ffa7c73af38b0a1f075356bbad7baed4:b34123f3f562c268973144da62dd9aec75ecfbf4d967a7b1ec2a25032e57ebdbc6fcbb8a9b11d4dd4a11acce45b54201f0ff5597a2f08069dfd9c92bf04b418b"
     },
     {
       "id": "2e654c34-7e64-4e05-8d0b-31a533aa48a1",
@@ -43,6 +43,29 @@
       "js": "",
       "createdAt": "2026-08-09T18:09:16.422Z",
       "updatedAt": "2026-08-09T18:09:16.422Z"
+    }
+  ],
+  "passwordResetTokens": [
+    {
+      "id": "ad21f322-5e19-4205-89fc-a21d247ab6ae",
+      "userId": "610dac4f-a150-4b2d-80b0-b4d88d464024",
+      "tokenHash": "c1fb82a2ec49a0a2dd5414e95d3ebe6c5b75c55c29a8eb442113caeebdddf535",
+      "expiresAt": "2026-08-12T03:57:58.406Z",
+      "usedAt": "2026-08-12T03:00:23.726Z"
+    },
+    {
+      "id": "c0d4d7a2-f19d-4648-a5e0-9474fd11c9d6",
+      "userId": "610dac4f-a150-4b2d-80b0-b4d88d464024",
+      "tokenHash": "a1e9c9047cc8925f3891fa57a0c35dad355fc3b4256dc686032af4dc2b5cbce9",
+      "expiresAt": "2026-08-12T04:00:23.725Z",
+      "usedAt": "2026-08-12T03:09:08.541Z"
+    },
+    {
+      "id": "26319c20-82a6-4289-8a63-ee9edf5f1d9f",
+      "userId": "610dac4f-a150-4b2d-80b0-b4d88d464024",
+      "tokenHash": "04246423992927cadeceef951904d000bc11df5e8ac679ed5cbf5e5b7ce688da",
+      "expiresAt": "2026-08-12T04:09:08.541Z",
+      "usedAt": "2026-08-12T03:09:56.126Z"
     }
   ]
 }

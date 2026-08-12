@@ -6,11 +6,13 @@
   "scripts": {
     "db:import-json": "node --env-file-if-exists=.env scripts/import-json.js",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+    "email:verify": "node --env-file-if-exists=.env scripts/verify-email.js",
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test"
   },
   "dependencies": {
     "express": "^4.19.0",
+    "nodemailer": "^6.9.16",
     "pg": "^8.13.1",
     "socket.io": "^4.6.3"
   },

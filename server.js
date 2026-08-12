@@ -4,6 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 const database = require('./database');
+const { sendPasswordResetEmail, verifyEmailTransport } = require('./email');
 
 const app = express();
 const server = http.createServer(app);
@@ -12,6 +13,7 @@ const publicDir = path.join(__dirname, 'public');
 const rooms = new Map();
 const sessions = new Map();
 const SESSION_DURATION = 1000 * 60 * 60 * 24 * 7;
+const PASSWORD_RESET_DURATION = 1000 * 60 * 60;
 
 function parseCookies(request) {
   return Object.fromEntries(
@@ -61,6 +63,12 @@ function clearSession(request, response) {
   response.clearCookie('sessionId', { path: '/' });
 }
 
+function clearUserSessions(userId) {
+  for (const [sessionId, session] of sessions) {
+    if (session.userId === userId) sessions.delete(sessionId);
+  }
+}
+
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
   return `${salt}:${hash}`;
@@ -72,6 +80,16 @@ function passwordMatches(password, savedPassword) {
 
   const calculatedHash = crypto.scryptSync(password, salt, 64).toString('hex');
   return crypto.timingSafeEqual(Buffer.from(storedHash, 'hex'), Buffer.from(calculatedHash, 'hex'));
+}
+
+function hashToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function resetPasswordUrl(request, token) {
+  const configuredUrl = String(process.env.APP_URL || '').trim().replace(/\/$/, '');
+  const origin = configuredUrl || `${request.protocol}://${request.get('host')}`;
+  return `${origin}/redefinir-senha/${encodeURIComponent(token)}`;
 }
 
 function asyncRoute(handler) {
@@ -278,6 +296,55 @@ app.post('/api/auth/login', asyncRoute(async (request, response) => {
   response.json({ user: publicUser(user) });
 }));
 
+app.post('/api/auth/password-reset/request', asyncRoute(async (request, response) => {
+  const email = String(request.body.email || '').trim().toLowerCase();
+  const message = 'Se houver uma conta com este e-mail, enviaremos um link de recuperação.';
+
+  if (!/^\S+@\S+\.\S+$/.test(email)) {
+    return response.status(400).json({ error: 'Digite um e-mail válido.' });
+  }
+
+  const user = await database.findUserByEmail(email);
+  if (!user) return response.json({ message });
+
+  const token = crypto.randomBytes(32).toString('base64url');
+  await database.createPasswordResetToken({
+    id: crypto.randomUUID(),
+    userId: user.id,
+    tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + PASSWORD_RESET_DURATION).toISOString()
+  });
+
+  try {
+    await sendPasswordResetEmail({ to: user.email, resetUrl: resetPasswordUrl(request, token) });
+  } catch (error) {
+    console.error('Não foi possível enviar o e-mail de recuperação:', error);
+  }
+
+  response.json({ message });
+}));
+
+app.get('/api/auth/password-reset/:token', asyncRoute(async (request, response) => {
+  const token = String(request.params.token || '');
+  const resetToken = await database.findValidPasswordResetToken(hashToken(token));
+  if (!resetToken) return response.status(400).json({ error: 'Este link é inválido ou expirou.' });
+  response.json({ valid: true });
+}));
+
+app.post('/api/auth/password-reset/:token', asyncRoute(async (request, response) => {
+  const token = String(request.params.token || '');
+  const password = String(request.body.password || '');
+  if (password.length < 6) {
+    return response.status(400).json({ error: 'A nova senha precisa ter pelo menos 6 caracteres.' });
+  }
+
+  const user = await database.resetPasswordWithToken(hashToken(token), hashPassword(password));
+  if (!user) return response.status(400).json({ error: 'Este link é inválido, expirou ou já foi utilizado.' });
+
+  clearUserSessions(user.id);
+  response.json({ message: 'Senha redefinida com sucesso. Entre com sua nova senha.' });
+}));
+
 app.post('/api/auth/logout', (request, response) => {
   clearSession(request, response);
   response.status(204).end();
@@ -354,6 +421,14 @@ app.get('/login', (request, response) => {
 
 app.get('/cadastro', (request, response) => {
   response.sendFile(path.join(publicDir, 'cadastro.html'));
+});
+
+app.get('/esqueci-minha-senha', (request, response) => {
+  response.sendFile(path.join(publicDir, 'forgot-password.html'));
+});
+
+app.get('/redefinir-senha/:token', (request, response) => {
+  response.sendFile(path.join(publicDir, 'reset-password.html'));
 });
 
 app.get('/dashboard', requirePageAuth, (request, response) => {
@@ -502,6 +577,9 @@ async function startServer() {
     const handleListening = () => {
       server.off('error', handleError);
       console.log(`Servidor rodando em http://0.0.0.0:${port}`);
+      verifyEmailTransport()
+        .then(() => console.log('SMTP verificado: e-mails de recuperação estão prontos para envio.'))
+        .catch((error) => console.warn(`SMTP indisponível: ${error.message}`));
       resolve(server);
     };
 
